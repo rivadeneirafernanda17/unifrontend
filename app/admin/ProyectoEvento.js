@@ -1394,19 +1394,33 @@ const ProyectoEvento = () => {
   const [timelineWidth, setTimelineWidth] = useState(0);
   const [formWidth, setFormWidth] = useState(0);
   const proximosEventosTimeline = useMemo(() => {
-    const conFecha = eventos
-      .filter(e => e.fechaevento && dayjs(e.fechaevento).isValid())
-      .map(e => ({
-        fechaISO: e.fechaevento,
-        fecha: dayjs(e.fechaevento).format('DD/MM/YYYY'),
-        nombre: e.nombreevento || 'Sin nombre'
-      }))
-      .sort((a, b) => dayjs(a.fechaISO).diff(dayjs(b.fechaISO)));
+    const ahora = dayjs();
+    const estadosOcultos = ['rechazado', 'cancelado', 'vencido', 'completado', 'finalizado'];
 
-    const hoy = dayjs().startOf('day');
-    const proximos = conFecha.filter(e => dayjs(e.fechaISO).startOf('day').isAfter(hoy));
-    const fuente = proximos.length > 0 ? proximos : conFecha;
-    return fuente.slice(0, 3);
+    const inicioEvento = (e) => {
+      const dia = dayjs(fechaSolo(e.fechaevento));
+      if (!dia.isValid()) return null;
+      const hora = parseHoraEvento(e.horaevento);
+      return hora
+        ? dia.hour(hora.hour()).minute(hora.minute()).second(0)
+        : dia.startOf('day');
+    };
+
+    return eventos
+      .filter(e => {
+        if (estadosOcultos.includes(String(e.estado || '').toLowerCase())) return false;
+        const inicio = inicioEvento(e);
+        if (!inicio) return false;
+        // Solo eventos que aún no han comenzado. Sin hora, basta con que sea hoy o después.
+        if (parseHoraEvento(e.horaevento)) return inicio.isAfter(ahora);
+        return dayjs(fechaSolo(e.fechaevento)).startOf('day').diff(ahora.startOf('day'), 'day') >= 0;
+      })
+      .sort((a, b) => inicioEvento(a).valueOf() - inicioEvento(b).valueOf())
+      .slice(0, 3)
+      .map(e => ({
+        fecha: dayjs(fechaSolo(e.fechaevento)).format('DD/MM/YYYY'),
+        nombre: e.nombreevento || 'Sin nombre'
+      }));
   }, [eventos]);
 
   const timelineCabeCentrado = timelineWidth > 0 && (proximosEventosTimeline.length * 178 + 16) <= timelineWidth;
