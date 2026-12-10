@@ -759,19 +759,22 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
           const isToday = dayjs().format('YYYY-MM-DD') === dayjs(day.date).format('YYYY-MM-DD');
           const noDisponible = dayjs(day.date).startOf('day').diff(dayjs().startOf('day'), 'day') <= 0;
           const feriado = getFeriadoNacional(day.date);
+          const diaDeshabilitado = noDisponible || !!feriado;
           return (
             <TouchableOpacity
               key={index}
+              disabled={diaDeshabilitado}
               style={[
                 styles.dayCell,
                 !day.isCurrentMonth && styles.dayCellInactive,
-                isSelected && styles.dayCellSelected,
+                isSelected && !diaDeshabilitado && styles.dayCellSelected,
                 isToday && styles.dayCellToday,
-                diaLleno && styles.dayCellFull,
-                feriado && !noDisponible && styles.dayCellHoliday,
-                noDisponible && styles.dayCellDisabled
+                diaLleno && !diaDeshabilitado && styles.dayCellFull,
+                feriado && styles.dayCellHoliday,
+                diaDeshabilitado && styles.dayCellDisabled
               ]}
               onPress={() => {
+                if (diaDeshabilitado) return;
                 const hoy = dayjs().startOf('day');
                 const fechaSeleccionada = dayjs(day.date).startOf('day');
                 const diasDiferencia = fechaSeleccionada.diff(hoy, 'day');
@@ -779,7 +782,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                 if (diasDiferencia <= 0) {
                   const mensaje = 'No puedes crear eventos para hoy ni para fechas pasadas. Elige una fecha futura.';
                   if (Platform.OS === 'web') {
-                    window.alert('❌ Fecha no disponible\n\n' + mensaje);
+                    window.alert('Fecha no disponible\n\n' + mensaje);
                   } else {
                     Alert.alert('Fecha no disponible', mensaje, [{ text: 'OK' }]);
                   }
@@ -789,13 +792,12 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                 if (feriado) {
                   const mensaje = `El ${dayjs(day.date).format('DD/MM/YYYY')} es feriado nacional: ${feriado}. No puedes crear eventos en esa fecha.`;
                   if (Platform.OS === 'web') {
-                    window.alert('🚫 Fecha feriada\n\n' + mensaje);
+                    window.alert('Fecha feriada\n\n' + mensaje);
                   } else {
-                    Alert.alert('🚫 Fecha feriada', mensaje, [{ text: 'OK' }]);
+                    Alert.alert('Fecha feriada', mensaje, [{ text: 'OK' }]);
                   }
                   return;
                 }
-
                 const newDate = new Date(day.date);
                 newDate.setHours(fechaHoraSeleccionada.getHours());
                 newDate.setMinutes(fechaHoraSeleccionada.getMinutes());
