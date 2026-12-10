@@ -759,7 +759,9 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
           const isToday = dayjs().format('YYYY-MM-DD') === dayjs(day.date).format('YYYY-MM-DD');
           const noDisponible = dayjs(day.date).startOf('day').diff(dayjs().startOf('day'), 'day') <= 0;
           const feriado = getFeriadoNacional(day.date);
-          const diaDeshabilitado = noDisponible || !!feriado;
+          const diasAnticipacion = dayjs(day.date).startOf('day').diff(dayjs().startOf('day'), 'day');
+          const sinAnticipacion = diasAnticipacion > 0 && diasAnticipacion < 14;
+          const diaDeshabilitado = noDisponible || !!feriado || sinAnticipacion;
           return (
             <TouchableOpacity
               key={index}
@@ -798,21 +800,23 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                   }
                   return;
                 }
+
+                if (diasDiferencia < 14) {
+                  const mensaje = `El evento debe crearse con al menos 2 semanas (14 dias) de anticipacion. Faltan ${diasDiferencia} dia(s) para la fecha seleccionada.`;
+                  if (Platform.OS === 'web') {
+                    window.alert('Anticipacion insuficiente\n\n' + mensaje);
+                  } else {
+                    Alert.alert('Anticipacion insuficiente', mensaje, [{ text: 'OK' }]);
+                  }
+                  return;
+                }
+
                 const newDate = new Date(day.date);
                 newDate.setHours(fechaHoraSeleccionada.getHours());
                 newDate.setMinutes(fechaHoraSeleccionada.getMinutes());
                 setFechaHoraSeleccionada(newDate);
-
-                if (diasDiferencia < 14) {
-                  const mensaje = `Recuerda que los eventos deben crearse con al menos 2 semanas (14 días) de anticipación.\n\nDías restantes: ${diasDiferencia}\n\nPodrás seleccionar esta fecha, pero el sistema validará la anticipación al momento de crear el evento.`;
-                  if (Platform.OS === 'web') {
-                    window.alert(`⚠️ Atención\n\n${mensaje}`);
-                  } else {
-                    Alert.alert('⚠️ Atención', mensaje, [{ text: 'Entendido' }]);
-                  }
-                }
               }}
-            >
+            >            >
               <View style={styles.dayCellContent}>
                 <Text style={[
                   styles.dayNumber,
@@ -3549,7 +3553,7 @@ facultadSelectedHint: {
   dayCellToday: { backgroundColor: '#e8f4fd' },
   dayCellFull: { opacity: 0.35, backgroundColor: '#f2f2f2', borderStyle: 'dashed', borderWidth: 1, borderColor: '#bdbdbd' },
   dayCellDisabled: { opacity: 0.45, backgroundColor: '#f5f5f5' },
-  dayCellHoliday: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderStyle: 'dashed' },
+  dayCellHoliday: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderStyle: 'dashed', opacity: 0.7 },
   dayCellContent: { flex: 1, alignItems: 'center' },
   dayNumber: { fontSize: 14, fontWeight: '500', color: '#333', marginBottom: 2 },
   dayNumberInactive: { color: '#999' },
