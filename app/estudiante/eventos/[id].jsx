@@ -16,6 +16,7 @@ import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import axios from 'axios';
+import QRCode from 'react-qr-code';
 
 const COLORS = {
   primary: '#C44B0A',
@@ -106,6 +107,8 @@ const EventDetailStudentScreen = () => {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [ticket, setTicket] = useState(null);
+  const [ticketLoading, setTicketLoading] = useState(true);
 
   useEffect(() => {
     const loadEventData = async () => {
@@ -162,6 +165,32 @@ const EventDetailStudentScreen = () => {
 
     loadEventData();
   }, [id, router]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadTicket = async () => {
+      if (!id) {
+        setTicketLoading(false);
+        return;
+      }
+      try {
+        const token = await getTokenAsync();
+        if (!token) return;
+        const res = await axios.get(`${API_BASE_URL}/eventos/${id}/mi-ticket`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (active) setTicket(res.data);
+      } catch (e) {
+        if (active) setTicket(null);
+      } finally {
+        if (active) setTicketLoading(false);
+      }
+    };
+
+    loadTicket();
+    return () => { active = false; };
+  }, [id]);
 
   const openMap = () => {
     if (event?.location && event.location !== 'Ubicación no especificada') {
@@ -365,6 +394,32 @@ const EventDetailStudentScreen = () => {
             </View>
           </View>
         </View>
+
+        {/* Pase de asistencia QR */}
+        {!ticketLoading && ticket?.token && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Mi pase de asistencia</Text>
+            <View style={styles.ticketCard}>
+              <Text style={styles.ticketHint}>
+                Presenta este código QR el día del evento para registrar tu asistencia.
+              </Text>
+              <View style={styles.qrWrapper}>
+                <QRCode value={ticket.token} size={210} bgColor="#FFFFFF" fgColor="#111827" />
+              </View>
+              {ticket.codigoestudiante ? (
+                <Text style={styles.ticketCode}>Código: {ticket.codigoestudiante}</Text>
+              ) : null}
+              {ticket.checkin_at ? (
+                <View style={styles.checkedBadge}>
+                  <Ionicons name="checkmark-circle" size={16} color={COLORS.success} />
+                  <Text style={styles.checkedBadgeText}>Asistencia registrada</Text>
+                </View>
+              ) : (
+                <Text style={styles.ticketPending}>Aún sin registrar asistencia</Text>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Botón Volver */}
         <TouchableOpacity 
@@ -658,6 +713,56 @@ const styles = StyleSheet.create({
   statusText: { 
     fontSize: 16, 
     fontWeight: '700',
+  },
+
+  // Pase de asistencia QR
+  ticketCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+  },
+  ticketHint: {
+    fontSize: 14,
+    color: COLORS.grayText,
+    textAlign: 'center',
+    lineHeight: 21,
+    marginBottom: 16,
+  },
+  qrWrapper: {
+    padding: 12,
+    backgroundColor: COLORS.white,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  ticketCode: {
+    marginTop: 14,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.darkText,
+  },
+  ticketPending: {
+    marginTop: 12,
+    fontSize: 13,
+    color: COLORS.grayText,
+  },
+  checkedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 14,
+    backgroundColor: COLORS.successLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  checkedBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.success,
   },
 
   // Back Button

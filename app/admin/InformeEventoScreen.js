@@ -1192,6 +1192,13 @@ const InformeEventoScreen = () => {
           <Ionicons name="people-outline" size={20} color={COLORS.white} />
           <Text style={styles.inscritosButtonText}>Ver estudiantes inscritos</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.scanButton}
+          onPress={() => router.push(`/admin/EscanearAsistencia?eventId=${eventId}`)}
+        >
+          <Ionicons name="qr-code-outline" size={20} color={COLORS.white} />
+          <Text style={styles.inscritosButtonText}>Escanear asistencia (QR)</Text>
+        </TouchableOpacity>
       </ScrollView>
       
       <Modal visible={showInscritos} animationType="slide" onRequestClose={() => setShowInscritos(false)} accessibilityViewIsModal={true}>
@@ -1416,6 +1423,7 @@ const styles = StyleSheet.create({
   pdfButtonText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
   inscritosButton: { flexDirection: 'row', backgroundColor: COLORS.secondary, paddingVertical: 12, borderRadius: 12, justifyContent: 'center', alignItems: 'center', gap: 8, marginBottom: 16 },
   inscritosButtonText: { color: COLORS.white, fontSize: 15, fontWeight: 'bold' },
+  scanButton: { flexDirection: 'row', backgroundColor: COLORS.success, paddingVertical: 12, borderRadius: 12, justifyContent: 'center', alignItems: 'center', gap: 8, marginBottom: 16 },
 
   eventInfoCard: {
     backgroundColor: COLORS.surface,

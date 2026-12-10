@@ -1024,7 +1024,7 @@ const adminActions = [
                       {telegramUsername ? <Text style={styles.telegramUsernameStyled}>@{telegramUsername}</Text> : null}
                     </View>
                     <TouchableOpacity style={[styles.telegramBlueBtn, { backgroundColor: COLORS.accent }]} onPress={() => {
-                      axios.put(`${API_BASE_URL}/unlink-telegram`, {}, { headers: { Authorization: `Bearer ${TOKEN_KEY}` } }).catch(() => {});
+                      axios.put(`${API_BASE_URL}/users/unlink-telegram`, {}, { headers: { Authorization: `Bearer ${TOKEN_KEY}` } }).catch(() => {});
                       setIsTelegramLinked(false);
                       setTelegramUsername('');
                     }}>

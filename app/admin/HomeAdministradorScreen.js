@@ -1069,7 +1069,7 @@ const HomeAdministradorScreen = () => {
     console.log('🔗 Desvinculando Telegram...');
 
     const response = await axios.put(
-      `${API_BASE_URL}/unlink-telegram`,
+      `${API_BASE_URL}/users/unlink-telegram`,
       {}, // No enviamos body, el backend usa el token
       { 
         headers: { 'Authorization': `Bearer ${token}` } 
@@ -1457,7 +1457,7 @@ const HomeAdministradorScreen = () => {
                     style={[styles.notifItem, { backgroundColor: notif.read ? COLORS.surface : COLORS.primaryLight }]}
                     onPress={async () => {
                       if (!notif.read) await markAsRead(notif.id);
-                      if (notif.idEvento) router.push(`/admin/evento/${notif.idEvento}`);
+                      if (notif.idEvento) router.push({ pathname: '/admin/EventoDetalleImp', params: { eventId: String(notif.idEvento) } });
                       setShowNotifications(false);
                     }}
                   >

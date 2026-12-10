@@ -1017,7 +1017,7 @@ const saveThemeColor = useCallback(async (color) => {
                     style={[styles.notifItem, { backgroundColor: notif.read ? COLORS.surface : COLORS.primaryLight }]}
                     onPress={async () => {
                       if (!notif.read) await markAsRead(notif.id);
-                      if (notif.idEvento) router.push(`/admin/evento/${notif.idEvento}`);
+                      if (notif.idEvento) router.push({ pathname: '/admin/EventoDetalleImp', params: { eventId: String(notif.idEvento) } });
                       setShowNotifications(false);
                     }}
                   >

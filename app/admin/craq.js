@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app/api';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
 
 const ESTADOS_PROYECTO = {
   PENDIENTE: 'pendiente',
@@ -990,7 +990,7 @@ const ProyectoEvento = () => {
         timestamp: new Date().toISOString(),
         read: false
       };
-       await axios.post(`${API_BASE_URL}/notifications`, notificationPayload, {
+       await axios.post(`${API_BASE_URL}/notificaciones`, notificationPayload, {
         headers: {
           Authorization: `Bearer ${authToken}`,
           'Content-Type': 'application/json',
@@ -1003,7 +1003,7 @@ const ProyectoEvento = () => {
   };
 const fetchNotifications = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/notifications`, {
+      const response = await axios.get(`${API_BASE_URL}/notificaciones`, {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },

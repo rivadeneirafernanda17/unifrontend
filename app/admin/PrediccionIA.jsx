@@ -68,7 +68,7 @@ export default function PrediccionIAScreen() {
       const token = await getTokenAsync();
       
       const response = await axios.post(
-        `${API_BASE_URL}/api/predictions/predecir`,
+        `${API_BASE_URL}/predictions/predict`,
         {
           tipo,
           facultad,

@@ -15,6 +15,7 @@ const COLORS = {
 };
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
+const TOKEN_KEY = 'studentAuthToken';
 
 const getToken = async () => {
   try {

@@ -155,7 +155,7 @@ const aprobarEvento = async (eventoId, organizadorId, tituloEvento) => {
             const token = await getTokenAsync();
             
             // 1. Aprobar el evento
-            await axios.put(`${API_BASE_URL}/eventos/${eventoId}/aprobar`, {}, {
+            await axios.put(`${API_BASE_URL}/eventos/${eventoId}/approve`, {}, {
               headers: { 'Authorization': `Bearer ${token}` }
             });
 
@@ -196,7 +196,7 @@ const rechazarEvento = async (eventoId, organizadorId, tituloEvento) => {
             const token = await getTokenAsync();
             
             // 1. Rechazar el evento
-            await axios.put(`${API_BASE_URL}/eventos/${eventoId}/rechazar`, {}, {
+            await axios.put(`${API_BASE_URL}/eventos/${eventoId}/reject`, {}, {
               headers: { 'Authorization': `Bearer ${token}` }
             });
 
