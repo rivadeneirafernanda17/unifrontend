@@ -139,6 +139,66 @@ const OBJETIVOS_EVENTO_MAP = {
 
 const QUICK_TIMES = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
+// Feriados nacionales de Bolivia. Los fijos van por fecha y los movibles
+// (Carnaval, Viernes Santo, Corpus Christi) se calculan según la Pascua.
+const feriadosBoliviaCache = {};
+
+const domingoPascua = (year) => {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31);
+  const dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return dayjs(new Date(year, mes - 1, dia)).startOf('day');
+};
+
+const getFeriadosBolivia = (year) => {
+  if (feriadosBoliviaCache[year]) return feriadosBoliviaCache[year];
+  const pascua = domingoPascua(year);
+  const ymd = (d) => d.format('YYYY-MM-DD');
+  const lista = [
+    { fecha: `${year}-01-01`, nombre: 'Año Nuevo' },
+    { fecha: `${year}-01-22`, nombre: 'Día del Estado Plurinacional' },
+    { fecha: ymd(pascua.subtract(48, 'day')), nombre: 'Lunes de Carnaval' },
+    { fecha: ymd(pascua.subtract(47, 'day')), nombre: 'Martes de Carnaval' },
+    { fecha: ymd(pascua.subtract(2, 'day')), nombre: 'Viernes Santo' },
+    { fecha: `${year}-05-01`, nombre: 'Día del Trabajo' },
+    { fecha: ymd(pascua.add(60, 'day')), nombre: 'Corpus Christi' },
+    { fecha: `${year}-06-21`, nombre: 'Año Nuevo Andino Amazónico y del Chaco' },
+    { fecha: `${year}-08-06`, nombre: 'Día de la Independencia' },
+    { fecha: `${year}-11-02`, nombre: 'Día de Todos los Santos' },
+    { fecha: `${year}-12-25`, nombre: 'Navidad' },
+  ];
+  feriadosBoliviaCache[year] = lista;
+  return lista;
+};
+
+const getFeriadoNacional = (date) => {
+  const d = dayjs(date);
+  if (!d.isValid()) return null;
+  const clave = d.format('YYYY-MM-DD');
+  const feriado = getFeriadosBolivia(d.year()).find(f => f.fecha === clave);
+  return feriado ? feriado.nombre : null;
+};
+
+const getFeriadosDelMes = (date) => {
+  const d = dayjs(date);
+  if (!d.isValid()) return [];
+  const prefijo = d.format('YYYY-MM');
+  return getFeriadosBolivia(d.year())
+    .filter(f => f.fecha.startsWith(prefijo))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+};
+
 const getNotificationIcon = (type) => {
   switch (type) {
     case 'nuevo_evento': return 'calendar';
@@ -662,6 +722,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
     }
   };
   const days = getDaysInMonth(fechaHoraSeleccionada);
+  const feriadosDelMes = getFeriadosDelMes(fechaHoraSeleccionada);
   const weekDays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
   return (
@@ -697,6 +758,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
           const isSelected = dayjs(fechaHoraSeleccionada).format('YYYY-MM-DD') === dayjs(day.date).format('YYYY-MM-DD');
           const isToday = dayjs().format('YYYY-MM-DD') === dayjs(day.date).format('YYYY-MM-DD');
           const noDisponible = dayjs(day.date).startOf('day').diff(dayjs().startOf('day'), 'day') <= 0;
+          const feriado = getFeriadoNacional(day.date);
           return (
             <TouchableOpacity
               key={index}
@@ -706,6 +768,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                 isSelected && styles.dayCellSelected,
                 isToday && styles.dayCellToday,
                 diaLleno && styles.dayCellFull,
+                feriado && !noDisponible && styles.dayCellHoliday,
                 noDisponible && styles.dayCellDisabled
               ]}
               onPress={() => {
@@ -719,6 +782,16 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                     window.alert('❌ Fecha no disponible\n\n' + mensaje);
                   } else {
                     Alert.alert('Fecha no disponible', mensaje, [{ text: 'OK' }]);
+                  }
+                  return;
+                }
+
+                if (feriado) {
+                  const mensaje = `El ${dayjs(day.date).format('DD/MM/YYYY')} es feriado nacional: ${feriado}. No puedes crear eventos en esa fecha.`;
+                  if (Platform.OS === 'web') {
+                    window.alert('🚫 Fecha feriada\n\n' + mensaje);
+                  } else {
+                    Alert.alert('🚫 Fecha feriada', mensaje, [{ text: 'OK' }]);
                   }
                   return;
                 }
@@ -744,10 +817,14 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                   !day.isCurrentMonth && styles.dayNumberInactive,
                   isSelected && styles.dayNumberSelected,
                   isToday && styles.dayNumberToday,
+                  feriado && !noDisponible && styles.dayNumberHoliday,
                   noDisponible && styles.dayNumberDisabled
                 ]}>
                   {day.date.getDate()}
                 </Text>
+                {feriado && (
+                  <Text style={styles.feriadoLabel} numberOfLines={1}>{feriado}</Text>
+                )}
                 {dayEvents.length > 0 && (
                   <View style={styles.eventIndicators}>
                     <View style={[styles.eventDot, { backgroundColor: dayEvents.length > 1 ? '#ff6b6b' : '#C44200' }]} />
@@ -770,6 +847,22 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
           );
         })}
       </View>
+      {feriadosDelMes.length > 0 && (
+        <View style={styles.feriadosMesContainer}>
+          <View style={styles.feriadosMesHeader}>
+            <Ionicons name="flag" size={14} color="#b91c1c" />
+            <Text style={styles.feriadosMesTitle}>
+              Feriados en {dayjs(fechaHoraSeleccionada).format('MMMM YYYY')}
+            </Text>
+          </View>
+          {feriadosDelMes.map(feriado => (
+            <View key={feriado.fecha} style={styles.feriadoRow}>
+              <Text style={styles.feriadoFecha}>{dayjs(feriado.fecha).format('DD/MM')}</Text>
+              <Text style={styles.feriadoNombre} numberOfLines={1}>{feriado.nombre}</Text>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 };
@@ -1647,6 +1740,16 @@ const puedeSeleccionarRecurso = useCallback((recurso) => {
     }
     return;
   }
+    const feriadoSeleccionado = getFeriadoNacional(fechaHoraSeleccionada);
+    if (feriadoSeleccionado) {
+      const mensajeFeriado = `El ${dayjs(fechaHoraSeleccionada).format('DD/MM/YYYY')} es feriado nacional: ${feriadoSeleccionado}. Elige otra fecha.`;
+      if (Platform.OS === 'web') {
+        window.alert(`🚫 Fecha feriada\n\n${mensajeFeriado}`);
+      } else {
+        Alert.alert('🚫 Fecha feriada', mensajeFeriado, [{ text: 'Entendido' }]);
+      }
+      return;
+    }
     setShowConfirmModal(true);
   };
   
@@ -3444,12 +3547,21 @@ facultadSelectedHint: {
   dayCellToday: { backgroundColor: '#e8f4fd' },
   dayCellFull: { opacity: 0.35, backgroundColor: '#f2f2f2', borderStyle: 'dashed', borderWidth: 1, borderColor: '#bdbdbd' },
   dayCellDisabled: { opacity: 0.45, backgroundColor: '#f5f5f5' },
+  dayCellHoliday: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderStyle: 'dashed' },
   dayCellContent: { flex: 1, alignItems: 'center' },
   dayNumber: { fontSize: 14, fontWeight: '500', color: '#333', marginBottom: 2 },
   dayNumberInactive: { color: '#999' },
   dayNumberSelected: { color: '#C44200', fontWeight: 'bold', fontSize: 15 },
   dayNumberToday: { backgroundColor: '#2196f3', color: 'white', borderRadius: 10, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' },
   dayNumberDisabled: { color: '#b0b0b0', backgroundColor: 'transparent', borderRadius: 10, paddingHorizontal: 0, paddingVertical: 0 },
+  dayNumberHoliday: { color: '#b91c1c', fontWeight: '700' },
+  feriadoLabel: { fontSize: 7, color: '#b91c1c', textAlign: 'center', lineHeight: 8, marginTop: 1 },
+  feriadosMesContainer: { margin: 10, padding: 10, borderRadius: 10, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5' },
+  feriadosMesHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  feriadosMesTitle: { fontSize: 12, fontWeight: '700', color: '#b91c1c', marginLeft: 6, textTransform: 'capitalize' },
+  feriadoRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+  feriadoFecha: { width: 46, fontSize: 11, fontWeight: '700', color: '#b91c1c' },
+  feriadoNombre: { flex: 1, fontSize: 11, color: '#7f1d1d' },
   eventIndicators: { flexDirection: 'row', alignItems: 'center', marginTop: 1, flexWrap: 'nowrap' },
   eventDot: { width: 6, height: 6, borderRadius: 3, marginRight: 2 },
   eventCount: { fontSize: 10, color: '#666', fontWeight: '500' },
