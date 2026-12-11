@@ -24,7 +24,7 @@ import {
 } from '../../services/webPushService';
 import { PHASES as PROCESO_FASES, resolveCurrentPhase } from '../../components/admin/EventProcessTimeline';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-9618.up.railway.app';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
 const TOKEN_KEY = 'adminAuthToken';
 const BOT_USERNAME = 'EventUniBot';
 
