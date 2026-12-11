@@ -1399,10 +1399,10 @@ const adminActions = [
       />
 
       <ChatFlotante
-        eventId={salaActiva && salaActiva !== 'general' ? salaActiva : (proximoEvento?.idevento ? String(proximoEvento.idevento) : null)}
+        eventId={salaActiva && salaActiva !== 'general' ? salaActiva : proximoEvento?.idevento || null}
         visible={isAIChatOpen}
         onClose={() => setIsAIChatOpen(false)}
-        userId={chatUserId ? String(chatUserId) : null}
+        userId={chatUserId || nombreUsuario || 'AcadAcmico'}
         userName={nombreUsuario}
         userRole="academico"
       />
