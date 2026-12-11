@@ -62,6 +62,7 @@ export default function EventoChatScreen() {
         if (!isMounted) return;
         setConnected(true);
         setConnecting(false);
+        socket.emit('register_user', { userId: userId });
         socket.emit('join_event', { eventoId: String(eventoId) });
       });
 
