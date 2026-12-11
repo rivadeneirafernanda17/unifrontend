@@ -8,7 +8,6 @@ import * as SecureStore from 'expo-secure-store';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
 const TOKEN_KEY    = 'adminAuthToken';
-
 const COLORS = {
   primary: '#C44B0A', primaryLight: '#FFEDD5',
   success: '#047857', warning: '#F59E0B',
