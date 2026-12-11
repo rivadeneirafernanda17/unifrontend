@@ -25,6 +25,7 @@ export default function EventoChatScreen() {
   const [connecting, setConnecting] = useState(true);
   const [connectedUsers, setConnectedUsers] = useState([]);
   const [showUsersModal, setShowUsersModal] = useState(false);
+  const [errorMsg, setErrorMsg]     = useState('');
 
   const socketRef   = useRef(null);
   const flatListRef = useRef(null);
@@ -41,6 +42,13 @@ export default function EventoChatScreen() {
 
     socket.on('connect_error', () => {
       setConnected(false);
+      setConnecting(false);
+      setErrorMsg('No se pudo conectar al chat.');
+    });
+
+    socket.on('error', (data) => {
+      const msg = (data && (data.message || data.error)) || 'No tienes acceso a este chat.';
+      setErrorMsg(msg);
       setConnecting(false);
     });
 
@@ -140,6 +148,27 @@ export default function EventoChatScreen() {
         <ActivityIndicator size="large" color="#007AFF" />
         <Text style={styles.connectingText}>Conectando al chat...</Text>
       </View>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            <Text style={styles.backText}>?</Text>
+          </TouchableOpacity>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerTitle} numberOfLines={1}>{eventoNombre || `Evento #${eventoId}`}</Text>
+          </View>
+        </View>
+        <View style={styles.centered}>
+          <Text style={{ fontSize: 15, color: '#B91C1C', textAlign: 'center', paddingHorizontal: 24 }}>{errorMsg}</Text>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 16, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#007AFF', borderRadius: 8 }}>
+            <Text style={{ color: '#FFF', fontWeight: '600' }}>Volver</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     );
   }
 
