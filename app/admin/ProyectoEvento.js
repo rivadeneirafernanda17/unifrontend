@@ -734,13 +734,13 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
       )}
       <View style={styles.calendarHeader}>
         <TouchableOpacity onPress={() => navigateMonth(-1)} style={styles.navButton}>
-          <Ionicons name="chevron-back" size={24} color="#C44200" />
+          <Text style={styles.navButtonText}>‹</Text>
         </TouchableOpacity>
         <Text style={styles.monthYearText}>
           {dayjs(fechaHoraSeleccionada).format('MMMM YYYY').toUpperCase()}
         </Text>
         <TouchableOpacity onPress={() => navigateMonth(1)} style={styles.navButton}>
-          <Ionicons name="chevron-forward" size={24} color="#C44200" />
+          <Text style={styles.navButtonText}>›</Text>
         </TouchableOpacity>
       </View>
       <View style={styles.weekDaysHeader}>
@@ -3541,7 +3541,8 @@ facultadSelectedHint: {
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2, overflow: 'hidden',
   },
   calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 15, backgroundColor: '#F6F7F9', borderBottomWidth: 1, borderBottomColor: '#e0e0e0' },
-  navButton: { padding: 8, borderRadius: 20, backgroundColor: '#ffffff', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 },
+  navButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 },
+  navButtonText: { fontSize: 24, lineHeight: 26, color: '#C44200', fontWeight: '600', marginTop: -2 },
   monthYearText: { fontSize: 18, fontWeight: 'bold', color: '#333', letterSpacing: 1 },
   weekDaysHeader: { flexDirection: 'row', backgroundColor: '#f0f0f0', borderBottomWidth: 1, borderBottomColor: '#e0e0e0' },
   weekDayCell: { flex: 1, paddingVertical: 8, alignItems: 'center' },
