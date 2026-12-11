@@ -816,7 +816,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada,
                 newDate.setMinutes(fechaHoraSeleccionada.getMinutes());
                 setFechaHoraSeleccionada(newDate);
               }}
-            >            >
+            >            
               <View style={styles.dayCellContent}>
                 <Text style={[
                   styles.dayNumber,
