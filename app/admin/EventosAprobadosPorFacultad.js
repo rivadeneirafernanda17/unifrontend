@@ -214,7 +214,7 @@ useEffect(() => {
          userId:       String(usuarioActual.id),
           userRole:     usuarioActual.role,
           userName:     usuarioActual.nombre,
-          eventoNombre: event.title
+          eventoNombre: item.title
        }
     });
   };
@@ -323,22 +323,16 @@ useEffect(() => {
         backgroundColor: COLORS.primary, borderRadius: 8,
         paddingHorizontal: 12, paddingVertical: 6, gap: 4
       }}
-      onPress={() => {
-        if (!usuarioActual?.id) {
-          Alert.alert('Error', 'No se pudo identificar el usuario. Vuelve a iniciar sesi?n.');
-          return;
+      onPress={() => router.push({
+        pathname: '/evento-chat',
+        params: {
+          eventoId:     String(item.id),
+          userId:       'academico',      // reemplazar con usuario real
+          userRole:     'academico',
+          userName:     'Académico',
+          eventoNombre: item.title
         }
-        router.push({
-          pathname: '/evento-chat',
-          params: {
-            eventoId:     String(item.id),
-            userId:       String(usuarioActual.id),
-            userRole:     String(usuarioActual.role || 'academico'),
-            userName:     String(usuarioActual.nombre || 'Usuario'),
-            eventoNombre: item.title
-          }
-        });
-      }}
+      })}
     >
       <Ionicons name="chatbubbles-outline" size={16} color={COLORS.white} />
       <Text style={{ color: COLORS.white, fontSize: 12, fontWeight: '600' }}>Chat Comité</Text>
