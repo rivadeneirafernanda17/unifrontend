@@ -5,7 +5,7 @@ import {
   useWindowDimensions, Platform, Modal, Image,
 } from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
@@ -14,9 +14,17 @@ import { CustomLineChart, CustomBarChart } from '../../components/admin/ChartsVi
 import ChatEmbed from '../../components/admin/ChatEmbed';
 import ChatAlertas from '../../components/ChatAlertas';
 import ChatFlotante from '../../components/ChatFlotante';
+import {
+  NotificationState,
+  activarNotificaciones,
+  desactivarNotificaciones,
+  estadoNotificaciones,
+  sincronizarSuscripcion,
+  escucharMensajesDelServiceWorker,
+} from '../../services/webPushService';
 import { PHASES as PROCESO_FASES, resolveCurrentPhase } from '../../components/admin/EventProcessTimeline';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-9618.up.railway.app';
 const TOKEN_KEY = 'adminAuthToken';
 const BOT_USERNAME = 'EventUniBot';
 
@@ -25,7 +33,8 @@ const getTokenAsync = async () => {
     try {
       const sessionToken = sessionStorage.getItem(TOKEN_KEY);
       if (sessionToken) return sessionToken;
-      localStorage.removeItem(TOKEN_KEY);
+      const localToken = localStorage.getItem(TOKEN_KEY);
+      if (localToken) return localToken;
       return null;
     } catch (e) {
       return null;
@@ -106,7 +115,10 @@ const isInReportWindow = (ev) => {
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '–';
-  const date = dayjs(dateStr);
+  const s = String(dateStr);
+  let date;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) date = dayjs(s.slice(0, 10), 'YYYY-MM-DD');
+  else date = dayjs(s);
   if (!date.isValid()) return '–';
   return date.format('DD [de] MMMM, YYYY');
 };
@@ -221,7 +233,9 @@ const ProgresoEventoCard = ({ evento, router }) => {
 
   const estRaw = String((evento && evento.estado) || 'pendiente').toLowerCase();
 
-  let finFecha = dayjs(evento.fechaevento);
+  let finFecha = /^\d{4}-\d{2}-\d{2}/.test(String(evento.fechaevento))
+    ? dayjs(String(evento.fechaevento).slice(0, 10), 'YYYY-MM-DD')
+    : dayjs(evento.fechaevento);
   if (finFecha.isValid() && evento.horaevento) {
     const hm = String(evento.horaevento).match(/(\d{1,2}):(\d{1,2})/);
     if (hm) finFecha = finFecha.hour(Number(hm[1])).minute(Number(hm[2]));
@@ -429,7 +443,7 @@ const MainTabs = ({ active, onChange }) => (
   </View>
 );
 
-const MinimalHeader = ({ nombreUsuario, unreadCount, onNotificationPress, onRefresh, refreshing, lastUpdated, onTelegramPress, isTelegramLinked }) => {
+const MinimalHeader = ({ nombreUsuario, facultad, unreadCount, onNotificationPress, onRefresh, refreshing, lastUpdated, onTelegramPress, isTelegramLinked, onPushPress, pushActivo, pushNoSoportado }) => {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Buenos días' : hour < 18 ? 'Buenas tardes' : 'Buenas noches';
   return (
@@ -441,6 +455,12 @@ const MinimalHeader = ({ nombreUsuario, unreadCount, onNotificationPress, onRefr
         <View style={styles.heroLeft}>
           <Text style={styles.heroGreeting}>{greeting}</Text>
           <Text style={styles.heroName} numberOfLines={1}>{nombreUsuario}</Text>
+          {facultad ? (
+            <View style={styles.heroFacultadRow}>
+              <Ionicons name="school-outline" size={13} color="rgba(255,255,255,0.85)" />
+              <Text style={styles.heroFacultad} numberOfLines={1}>{facultad}</Text>
+            </View>
+          ) : null}
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.headerIconBtn} onPress={onTelegramPress}>
@@ -450,6 +470,19 @@ const MinimalHeader = ({ nombreUsuario, unreadCount, onNotificationPress, onRefr
           <TouchableOpacity style={styles.headerIconBtn} onPress={onRefresh} disabled={refreshing}>
             {refreshing ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="refresh-outline" size={22} color="#fff" />}
           </TouchableOpacity>
+          {!pushNoSoportado ? (
+            <TouchableOpacity
+              style={styles.headerIconBtn}
+              onPress={onPushPress}
+              accessibilityLabel={pushActivo ? 'Desactivar notificaciones' : 'Activar notificaciones'}
+            >
+              <Ionicons
+                name={pushActivo ? 'notifications' : 'notifications-off-outline'}
+                size={22}
+                color={pushActivo ? '#FFD166' : 'rgba(255,255,255,0.6)'}
+              />
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity style={styles.headerIconBtn} onPress={onNotificationPress}>
             <Ionicons name="notifications-outline" size={24} color="#fff" />
             {unreadCount > 0 ? (
@@ -525,6 +558,7 @@ const HomeAcademicoScreen = () => {
   const { width: windowWidth } = useWindowDimensions();
 
   const [nombreUsuario, setNombreUsuario] = useState(params.nombre || 'Académico');
+  const [facultadUsuario, setFacultadUsuario] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isDockExpanded, setIsDockExpanded] = useState(false);
@@ -547,7 +581,13 @@ const HomeAcademicoScreen = () => {
   const [salaActiva, setSalaActiva] = useState(null);
   const [chatUserId, setChatUserId] = useState(null);
   const [chatAbrir, setChatAbrir] = useState(null);
+  const [chatAbrirSala, setChatAbrirSala] = useState(null);
   const [noLeidos, setNoLeidos] = useState({});
+  // El backend confirma cuántas notificaciones se saldaron al abrir la
+  // conversación. Se usa como señal para invalidar la caché de "vistos" y
+  // forzar una recarga en el siguiente polling, en vez de esperar 20 s.
+  // Debe declararse aquí: el efecto de polling lo consume en sus dependencias.
+  const [readRefresh, setReadRefresh] = useState(0);
   const totalNoLeidos = Object.values(noLeidos).reduce((acc, n) => acc + (n || 0), 0);
 
   const vistosChatRef = useRef(new Set());
@@ -567,6 +607,33 @@ const HomeAcademicoScreen = () => {
       const pendChat = res.data.filter(n => String(n.tipo) === 'chat_privado' && !n.read && n.id_relacionado);
       const yo = String(chatUserIdRef.current || '');
       const sala = salaActivaRef.current;
+
+      // Los contadores de no leídos se hidratan desde la tabla `notificacion`.
+      // Antes solo se incrementaban por socket (onUnread), así que tras una
+      // desconexión el mensaje quedaba guardado pero sin contador: se perdía
+      // entre los demás chats de la lista.
+      if (yo) {
+        const porSala = {};
+        pendChat.forEach(n => {
+          const room = 'private_' + [yo, String(n.id_relacionado)].map(Number).sort((a, b) => a - b).join('_');
+          if (sala && String(sala) === room) return;
+          porSala[room] = (porSala[room] || 0) + 1;
+        });
+        setNoLeidos(prev => {
+          // Se conservan los contadores que viennent del socket: la API solo
+          // informa de los chats privados, no de los de evento.
+          const soloPrivados = {};
+          Object.keys(prev).forEach((k) => {
+            if (!k.startsWith('private_')) soloPrivados[k] = prev[k];
+          });
+          const combinado = { ...soloPrivados, ...porSala };
+          const iguales =
+            Object.keys(combinado).length === Object.keys(prev).length &&
+            Object.keys(combinado).every((k) => combinado[k] === prev[k]);
+          return iguales ? prev : combinado;
+        });
+      }
+
       const nuevas = pendChat.filter(n => {
         const room = 'private_' + [yo, String(n.id_relacionado)].map(Number).sort((a, b) => a - b).join('_');
         if (sala && String(sala) === room) return false;
@@ -590,13 +657,102 @@ const HomeAcademicoScreen = () => {
       clearInterval(id);
       if (Platform.OS === 'web' && typeof window !== 'undefined') window.removeEventListener('focus', onFocus);
     };
-  }, [recargarNotificaciones]);
+  }, [recargarNotificaciones, readRefresh]);
+
+  // ── Web Push ──────────────────────────────────────────────────────────────
+  // El socket solo cubre con la pestaña abierta. El push es lo que hace que
+  // llegue el aviso cuando el usuario cerró la app, que era el bug reportado.
+  const [pushActivo, setPushActivo] = useState(false);
+  const [pushNoSoportado, setPushNoSoportado] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const estado = await estadoNotificaciones();
+        if (!vivo) return;
+        if (estado === NotificationState.NO_SOPORTADO) {
+          setPushNoSoportado(true);
+          return;
+        }
+        setPushActivo(estado === NotificationState.PERMISO);
+        // Si ya había permiso pero el backend no conoce la suscripción (por
+        // ejemplo se borró la tabla), se vuelve a registrar sin pedir nada.
+        if (estado === NotificationState.PERMISO) {
+          const r = await sincronizarSuscripcion();
+          if (vivo && r === NotificationState.ERROR) setPushActivo(false);
+        }
+      } catch (e) {
+        if (vivo) setPushNoSoportado(true);
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  // El service worker avisa por aquí cuando el usuario toca la notificación
+  // con la app ya abierta, para abrir el chat sin crear otra pestaña.
+  useEffect(() => {
+    return escucharMensajesDelServiceWorker((datos) => {
+      const roomId = datos && datos.roomId ? String(datos.roomId) : null;
+      if (roomId && roomId.startsWith('private_')) {
+        const partes = roomId.split('_');
+        const yo = String(chatUserIdRef.current || '');
+        const otro = partes.find((p) => p !== 'private' && String(p) !== yo);
+        setChatAbrirSala(null);
+        if (otro) {
+          setChatAbrir({ idusuario: String(otro), nombre: `Usuario ${otro}` });
+        }
+      } else if (roomId) {
+        setChatAbrir(null);
+        setChatAbrirSala(
+          roomId === 'general' ? { destino: 'general' } : { destino: 'evento', idevento: roomId }
+        );
+      }
+      setIsChatOpen(true);
+    });
+  }, []);
+
+  const togglePush = async () => {
+    if (pushActivo) {
+      const ok = await desactivarNotificaciones();
+      setPushActivo(!ok);
+      if (!ok) {
+        Alert.alert('No se pudo desactivar', 'Inténtalo de nuevo en un momento.');
+      }
+      return;
+    }
+    const res = await activarNotificaciones();
+    if (res.estado === NotificationState.PERMISO) {
+      setPushActivo(true);
+      Alert.alert(
+        'Notificaciones activadas',
+        'Recibirás un aviso incluso si cierras la aplicación.'
+      );
+    } else if (res.estado === NotificationState.DENEGADO) {
+      setPushActivo(false);
+      Alert.alert(
+        'Permiso denegado',
+        'Tu navegador bloqueó las notificaciones. Habilítalas desde los permisos del sitio, en la barra de direcciones.'
+      );
+    } else if (res.estado === NotificationState.NO_SOPORTADO) {
+      setPushNoSoportado(true);
+      Alert.alert(
+        'No disponible',
+        'Las notificaciones necesitan que la app se sirva por HTTPS. En localhost funciona; en http:// el navegador las bloquea.'
+      );
+    } else {
+      Alert.alert('No se pudo activar', 'Revisa los permisos del navegador e inténtalo otra vez.');
+    }
+  };
 
   const marcarnoLeido = (n) => {
     if (!n || !n.roomId) return;
     const k = String(n.roomId);
     setNoLeidos(prev => ({ ...prev, [k]: (prev[k] || 0) + 1 }));
   };
+
   const limpiarNoLeidos = (roomId) => {
     if (!roomId) return;
     const k = String(roomId);
@@ -608,14 +764,26 @@ const HomeAcademicoScreen = () => {
     });
   };
 
-  const pedirPermisoNotifs = () => {
-    if (Platform.OS === 'web' && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
-    }
-  };
-  const abrirChat = () => {
-    pedirPermisoNotifs();
+  // Abre el chat y, si viene de una alerta, salta directo a esa conversación.
+  const abrirChat = (alerta) => {
     setIsChatOpen(true);
+    if (!alerta) return;
+
+    const roomId = String(alerta.roomId ?? '');
+    if (alerta.type === 'private' && alerta.userId) {
+      setChatAbrirSala(null);
+      setChatAbrir({
+        idusuario: String(alerta.userId),
+        nombre: String(alerta.userName || '').trim() || `Usuario ${alerta.userId}`,
+      });
+      return;
+    }
+    setChatAbrir(null);
+    if (roomId === 'general' || alerta.type === 'general') {
+      setChatAbrirSala({ destino: 'general' });
+    } else if (roomId && /^\d+$/.test(roomId)) {
+      setChatAbrirSala({ destino: 'evento', idevento: roomId });
+    }
   };
 
   useEffect(() => {
@@ -663,6 +831,7 @@ const HomeAcademicoScreen = () => {
       if (prof.status === 'fulfilled' && prof.value && prof.value.data) {
         const u = prof.value.data;
         setNombreUsuario(u.nombre || params.nombre || 'Académico');
+        setFacultadUsuario(u.facultad || '');
         setTelegramUsername(u.telegram_username || '');
         setChatUserId(u.id || u.idusuario || u.user_id || u.iduser || null);
         const chatId = u.telegram_chat_id;
@@ -768,6 +937,19 @@ const HomeAcademicoScreen = () => {
     validateSession();
   }, [fetchDashboardData, router]);
 
+  // Refresca los datos cada vez que la pantalla vuelve a tener el foco
+  // (por ejemplo, al regresar de una lista tras aprobar o rechazar un evento).
+  const isFirstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (isFirstFocus.current) {
+        isFirstFocus.current = false;
+        return;
+      }
+      fetchDashboardData(true);
+    }, [fetchDashboardData])
+  );
+
   const markAsRead = async (notifId) => {
     try {
       const token = await getTokenAsync();
@@ -824,6 +1006,7 @@ const adminActions = [
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: isDockExpanded ? 300 : 100 }}>
         <MinimalHeader
           nombreUsuario={nombreUsuario}
+          facultad={facultadUsuario}
           unreadCount={unreadCount}
           onNotificationPress={() => setShowNotifications(true)}
           onRefresh={() => fetchDashboardData(true)}
@@ -831,6 +1014,9 @@ const adminActions = [
           lastUpdated={lastUpdated}
           onTelegramPress={() => setShowTelegramModal(true)}
           isTelegramLinked={isTelegramLinked}
+          onPushPress={togglePush}
+          pushActivo={pushActivo}
+          pushNoSoportado={pushNoSoportado}
         />
 
         <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
@@ -1023,8 +1209,15 @@ const adminActions = [
                       <Text style={styles.telegramBodyText}>Tu cuenta está vinculada con Telegram</Text>
                       {telegramUsername ? <Text style={styles.telegramUsernameStyled}>@{telegramUsername}</Text> : null}
                     </View>
-                    <TouchableOpacity style={[styles.telegramBlueBtn, { backgroundColor: COLORS.accent }]} onPress={() => {
-                      axios.put(`${API_BASE_URL}/users/unlink-telegram`, {}, { headers: { Authorization: `Bearer ${TOKEN_KEY}` } }).catch(() => {});
+                    <TouchableOpacity style={[styles.telegramBlueBtn, { backgroundColor: COLORS.accent }]} onPress={async () => {
+                      try {
+                        const token = await getTokenAsync();
+                        if (token) {
+                          await axios.put(`${API_BASE_URL}/unlink-telegram`, {}, { headers: { Authorization: `Bearer ${token}` } });
+                        }
+                      } catch (e) {
+                        console.warn('[HomeAcademico] Error desvinculando Telegram:', e.message);
+                      }
                       setIsTelegramLinked(false);
                       setTelegramUsername('');
                     }}>
@@ -1114,7 +1307,7 @@ const adminActions = [
           <TouchableOpacity style={styles.fabAI} onPress={() => setIsAIChatOpen(true)} activeOpacity={0.85}>
             <Ionicons name="hardware-chip-outline" size={22} color={COLORS.white} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.fab} onPress={abrirChat} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.fab} onPress={() => abrirChat()} activeOpacity={0.85}>
             <Ionicons name="chatbubble-ellipses" size={24} color={COLORS.white} />
             {totalNoLeidos > 0 && (
               <View style={styles.fabBadge}>
@@ -1163,6 +1356,18 @@ const adminActions = [
                 onRoomChange={(r) => { setSalaActiva(r); limpiarNoLeidos(r); }}
                 comandoAbrirPrivado={chatAbrir}
                 onComandoAplicado={() => setChatAbrir(null)}
+                comandoAbrirSala={chatAbrirSala}
+                onComandoSalaAplicado={() => setChatAbrirSala(null)}
+                onPrivadoLeido={(roomId, marcados) => {
+                  limpiarNoLeidos(roomId);
+                  if (marcados > 0) {
+                    // Las filas de `notificacion` ya quedaron como 'leido' en
+                    // el backend. Se fuerza la recarga para que el contador no
+                    // vuelva a hidratarse con lo ya saldado.
+                    vistosChatRef.current.clear();
+                    setReadRefresh((n) => n + 1);
+                  }
+                }}
               />
             </View>
           </View>
@@ -1177,6 +1382,20 @@ const adminActions = [
         chatAbierto={isChatOpen && !!chatUserId}
         onAbrir={abrirChat}
         onUnread={marcarnoLeido}
+        onPendientes={(pendientes) => {
+          setNoLeidos((prev) => {
+            const siguiente = {};
+            Object.keys(prev).forEach((k) => {
+              // Se conservan los chats de evento, que esta fuente no cubre.
+              if (!k.startsWith('private_')) siguiente[k] = prev[k];
+            });
+            Object.keys(pendientes || {}).forEach((k) => {
+              const n = Number(pendientes[k]) || 0;
+              if (n > 0) siguiente[k] = n;
+            });
+            return siguiente;
+          });
+        }}
       />
 
       <ChatFlotante
@@ -1213,6 +1432,8 @@ const styles = StyleSheet.create({
   heroLeft: { flex: 1 },
   heroGreeting: { fontSize: 15, color: 'rgba(255,255,255,0.85)', fontWeight: '500' },
   heroName: { fontSize: 22, color: '#fff', fontWeight: '800', marginTop: 2 },
+  heroFacultadRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  heroFacultad: { fontSize: 13, color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginLeft: 4, flexShrink: 1 },
   heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginBottom: 12 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerIconBtn: {
