@@ -511,11 +511,14 @@ const VistaEvento = ({ evento, userId, userRole, userName, onVolver, onRoomChang
   const [tab, setTab]         = useState('grupal');
   const [chatPrivado, setChatPrivado] = useState(null);
 
-  const creadorId = String(evento.idacademico);
-  const miembrosComite = (evento.Comite || []).filter(m => String(m.idusuario) !== String(userId));
+  const creadorUserId = String(evento?.academico?.id || '');
+  const miembrosComite = (evento.Comite || [])
+    .filter(m => String(m.idusuario) !== String(userId))
+    .map(m => ({ ...m, rol_comite: m.rol_comite || 'miembro' }));
 
-  const miembros = String(userId) !== creadorId
-    ? [...miembrosComite, { idusuario: creadorId, nombre: 'Creador del evento', rol_comite: 'creador' }]
+  const yaIncluyeCreador = creadorUserId && miembrosComite.some(m => String(m.idusuario) === creadorUserId);
+  const miembros = (creadorUserId && String(userId) !== creadorUserId && !yaIncluyeCreador)
+    ? [...miembrosComite, { idusuario: creadorUserId, nombre: evento?.academico?.nombre || 'Creador del evento', rol_comite: 'creador' }]
     : miembrosComite;
 
   if (chatPrivado) {
@@ -754,82 +757,78 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
   useEffect(() => {
     let cancelado = false;
     const cargar = async () => {
+      if (!userId) {
+        if (!cancelado) { setEventos([]); setContactos([]); setLoading(false); }
+        return;
+      }
+      setLoading(true);
       try {
         const token = await getToken();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-        const [resComite, resCreados] = await Promise.all([
-          fetch(`${API_BASE_URL}/dashboard/my-committee-events`, {
-            headers: { Authorization: `Bearer ${token}` }
-          }),
-          fetch(`${API_BASE_URL}/eventos`, {
-            headers: { Authorization: `Bearer ${token}` }
-          })
+        const [rComite, rCreados] = await Promise.allSettled([
+          fetch(`${API_BASE_URL}/dashboard/my-committee-events`, { headers }),
+          fetch(`${API_BASE_URL}/eventos`, { headers })
         ]);
-        const dataComite = await resComite.json();
-        const dataCreados = await resCreados.json();
+
+        const leerJson = async (r) => {
+          if (r.status !== 'fulfilled' || !r.value) return null;
+          try { return await r.value.json(); } catch { return null; }
+        };
+        const dataComite = await leerJson(rComite);
+        const dataCreados = await leerJson(rCreados);
         if (cancelado) return;
 
-        const eventosComite = dataComite.events || [];
-
-        const hoy = hoyStr();
-        const esFuturo = (e) => {
-          const s = fechaStr(e);
-          return s.length === 10 && s >= hoy;
-        };
-
-        // Los de comitAc se muestran si son prA3ximos (evita lista enorme),
-        // pero los eventos creados por mA- se muestran siempre que estAcn aprobados
-        // para no dejar fuera el chat del creador.
-        const eventosComiteFuturos = eventosComite.filter(esFuturo);
-
+        const eventosComite = Array.isArray(dataComite?.events) ? dataComite.events : (Array.isArray(dataComite) ? dataComite : []);
         const uid = String(userId || '');
+
+        // Chat institucional: backend ya delimita my-committee-events a mis eventos (creador o comité).
+        const eventosComiteVisibles = eventosComite;
         const eventosCreados = Array.isArray(dataCreados)
-          ? dataCreados.filter(e => {
-            return e.estado === 'aprobado'
-              && uid
-              && String(e.idacademico) === uid;
-          })
+          ? dataCreados.filter(e => uid && String(e.idacademico) === uid)
           : [];
 
         const idsVistos = new Set();
-        const eventosUnicos = [...eventosComiteFuturos, ...eventosCreados]
+        const eventosUnicos = [...eventosComiteVisibles, ...eventosCreados]
           .filter(e => {
-            if (idsVistos.has(e.idevento)) return false;
-            idsVistos.add(e.idevento);
+            const id = e?.idevento ?? e?.id;
+            if (!id || idsVistos.has(id)) return false;
+            idsVistos.add(id);
             return true;
           })
-          .sort((a, b) => (fechaStr(a) || '9999').localeCompare(fechaStr(b) || '9999'));
+          .sort((a, b) => (fechaStr(b) || '').localeCompare(fechaStr(a) || ''));
 
         setEventos(eventosUnicos);
 
         const mapContactos = new Map();
         eventosUnicos.forEach((ev) => {
           const comite = ev.Comite || ev.comite || [];
+          const creadorUid = String(ev?.academico?.id || ev?.idacademico || '');
+
           comite.forEach((m) => {
-            const idC = String(m.idusuario);
-            if (idC !== String(userId) && !mapContactos.has(idC)) {
-              mapContactos.set(idC, { 
-                idusuario: idC, 
-                nombre: m.nombre || m.usuario?.nombre, 
-                apellidopat: m.apellidopat || m.usuario?.apellidopat, 
+            const idC = String(m.idusuario ?? m.id ?? '');
+            if (!idC || idC === uid) return;
+            if (!mapContactos.has(idC)) {
+              mapContactos.set(idC, {
+                idusuario: idC,
+                nombre: m.nombre || m.usuario?.nombre || 'Miembro',
+                apellidopat: m.apellidopat || m.usuario?.apellidopat || '',
                 rol_comite: m.rol_comite || m.role || 'miembro',
-                idevento: ev.idevento,
+                idevento: ev.idevento ?? ev.id,
                 nombreevento: ev.nombreevento
               });
             }
           });
-          if (ev.idacademico && String(ev.idacademico) !== String(userId)) {
-            const idA = String(ev.idacademico);
-            if (!mapContactos.has(idA)) {
-              mapContactos.set(idA, { 
-                idusuario: idA, 
-                nombre: 'Creador del evento', 
-                apellidopat: '', 
-                rol_comite: 'creador',
-                idevento: ev.idevento,
-                nombreevento: ev.nombreevento
-              });
-            }
+
+          if (creadorUid && creadorUid !== uid && !mapContactos.has(creadorUid)) {
+            mapContactos.set(creadorUid, {
+              idusuario: creadorUid,
+              nombre: ev?.academico?.nombre || 'Creador del evento',
+              apellidopat: '',
+              rol_comite: 'creador',
+              idevento: ev.idevento ?? ev.id,
+              nombreevento: ev.nombreevento
+            });
           }
         });
         if (!cancelado) setContactos(Array.from(mapContactos.values()));
@@ -851,9 +850,14 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
         headers: { Authorization: `Bearer ${token}` }
       });
       const detalle = await res.json();
-      setEventoActual(detalle);
+      const base = evento || {};
+      const det = (detalle && typeof detalle === 'object' && !detalle.error) ? detalle : {};
+      const comite = (det.Comite && det.Comite.length ? det.Comite : null) || (det.comite && det.comite.length ? det.comite : null) || base.Comite || base.comite || [];
+      const academico = det.academico || base.academico || (base.idacademico ? { id: base.idacademico, nombre: 'Creador del evento' } : null);
+      setEventoActual({ ...base, ...det, Comite: comite, academico });
     } catch (e) {
-      Alert.alert('Error', 'No se pudo abrir el evento');
+      // fallback: abrir con lo que ya tenemos para no bloquear el chat
+      setEventoActual(evento);
     } finally {
       setAbriendoEvento(false);
     }
