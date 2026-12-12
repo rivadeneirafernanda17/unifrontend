@@ -41,8 +41,17 @@ const formatTime = (ts) => {
 };
 
 const fechaStr = (e) => {
-  const v = e?.fechaevento || e?.fechaEvento || '';
-  return String(v).split('T')[0];
+  const v = e?.fechaevento || e?.fechaEvento || e?.fecha || '';
+  const s = String(v || '').trim();
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+  return '';
 };
 
 const hoyStr = () => {
@@ -659,6 +668,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
   const [busquedaGrupo, setBusquedaGrupo]   = useState('');
   const [busquedaPersonal, setBusquedaPersonal] = useState('');
   const [filtroFecha, setFiltroFecha]   = useState('todos');
+  const [fechaExacta, setFechaExacta]   = useState('');
   const avisoTimer = useRef(null);
   const activeRoomRef = useRef(activeRoom);
   const contactosRef = useRef(contactos);
@@ -887,11 +897,14 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
   const en7 = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
   const en30 = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
   const qGrupo = busquedaGrupo.trim().toLowerCase();
+  const fechaExactaNorm = fechaExacta.trim();
   const eventosFiltrados = eventos.filter((e) => {
     if (qGrupo && !(e.nombreevento || '').toLowerCase().includes(qGrupo)) return false;
     const f = fechaStr(e);
+    if (fechaExactaNorm) return f === fechaExactaNorm;
     if (filtroFecha === 'todos') return true;
     if (!f) return false;
+    if (filtroFecha === 'proximos') return f >= hoy;
     if (filtroFecha === 'hoy') return f === hoy;
     if (filtroFecha === 'semana') return f >= hoy && f <= en7;
     if (filtroFecha === 'mes') return f >= hoy && f <= en30;
@@ -1145,9 +1158,10 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 8 }}>
               {[
                 { id: 'todos', label: 'Todos' },
+                { id: 'proximos', label: 'Próximos' },
                 { id: 'hoy', label: 'Hoy' },
-                { id: 'semana', label: '7 días' },
-                { id: 'mes', label: '30 días' },
+                { id: 'semana', label: 'Próx. 7 días' },
+                { id: 'mes', label: 'Próx. 30 días' },
                 { id: 'pasados', label: 'Pasados' },
               ].map((f) => {
                 const activo = filtroFecha === f.id;
@@ -1168,6 +1182,19 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
                 );
               })}
             </ScrollView>
+            <View style={{ flexDirection:'row', alignItems:'center', gap:8, marginTop:8 }}>
+              <Ionicons name="calendar-outline" size={15} color={COLORS.textTertiary} />
+              <TextInput
+                value={fechaExacta}
+                onChangeText={setFechaExacta}
+                placeholder="Fecha exacta YYYY-MM-DD (opcional)"
+                placeholderTextColor={COLORS.textTertiary}
+                style={{ flex:1, fontSize:12, color:COLORS.textPrimary, backgroundColor:COLORS.white, borderWidth:1, borderColor:COLORS.border, borderRadius:10, paddingHorizontal:10, paddingVertical:6 }}
+              />
+              {fechaExacta ? (
+                <TouchableOpacity onPress={() => setFechaExacta('')}><Ionicons name="close-circle" size={16} color={COLORS.textTertiary} /></TouchableOpacity>
+              ) : null}
+            </View>
           </View>
 
           {abriendoEvento && (
@@ -1193,8 +1220,15 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
               <Text style={{ color: '#a6aab2', marginTop: 12, textAlign: 'center' }}>
                 {qGrupo
                   ? `Sin eventos para "${busquedaGrupo.trim()}"`
-                  : 'No tienes eventos próximos'}
+                  : (filtroFecha === 'todos'
+                    ? 'No tienes eventos'
+                    : `No hay eventos en "${({hoy:'Hoy',semana:'Próx. 7 días',mes:'Próx. 30 días',pasados:'Pasados',proximos:'Próximos'})[filtroFecha] || filtroFecha}"`)}
               </Text>
+              {filtroFecha !== 'todos' && eventos.length > 0 ? (
+                <Text style={{ color: '#9CA3AF', marginTop: 6, fontSize: 12, textAlign: 'center' }}>
+                  Tienes {eventos.length} evento(s) en total. Prueba "Todos".
+                </Text>
+              ) : null}
             </View>
           ) : (
             <ScrollView contentContainerStyle={{ padding: 12 }}>
