@@ -752,6 +752,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
   }, [vista, eventoActual, chatPrivado]);
 
   useEffect(() => {
+    let cancelado = false;
     const cargar = async () => {
       try {
         const token = await getToken();
@@ -766,6 +767,8 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
         ]);
         const dataComite = await resComite.json();
         const dataCreados = await resCreados.json();
+        if (cancelado) return;
+
         const eventosComite = dataComite.events || [];
 
         const hoy = hoyStr();
@@ -774,15 +777,17 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
           return s.length === 10 && s >= hoy;
         };
 
-        // Los de comité se muestran si son próximos (evita lista enorme),
-        // pero los eventos creados por mí se muestran siempre que estén aprobados
+        // Los de comitAc se muestran si son prA3ximos (evita lista enorme),
+        // pero los eventos creados por mA- se muestran siempre que estAcn aprobados
         // para no dejar fuera el chat del creador.
         const eventosComiteFuturos = eventosComite.filter(esFuturo);
 
+        const uid = String(userId || '');
         const eventosCreados = Array.isArray(dataCreados)
           ? dataCreados.filter(e => {
             return e.estado === 'aprobado'
-              && String(e.idacademico) === String(userId);
+              && uid
+              && String(e.idacademico) === uid;
           })
           : [];
 
@@ -827,14 +832,15 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
             }
           }
         });
-        setContactos(Array.from(mapContactos.values()));
+        if (!cancelado) setContactos(Array.from(mapContactos.values()));
       } catch (e) {
-        Alert.alert('Error', 'No se pudieron cargar los chats');
+        if (!cancelado) Alert.alert('Error', 'No se pudieron cargar los chats');
       } finally {
-        setLoading(false);
+        if (!cancelado) setLoading(false);
       }
     };
     cargar();
+    return () => { cancelado = true; };
   }, [userId]);
 
   const abrirEvento = async (evento) => {
