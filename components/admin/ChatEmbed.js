@@ -227,7 +227,14 @@ const VistaChat = ({ eventoId, titulo, subtitulo, roomId, userId, userRole, user
       const mod = await import('socket.io-client');
       const io = mod.io || mod.default;
 
+      const token = await getToken();
+      if (!token) {
+        if (isMounted) Alert.alert('Sesión expirada', 'Inicia sesión de nuevo para usar el chat.');
+        return;
+      }
+
       socket = io(API_BASE_URL, {
+        auth: { token },
         transports: ['websocket'],
         reconnection: true,
         reconnectionAttempts: 5,
