@@ -773,13 +773,15 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
           return s.length === 10 && s >= hoy;
         };
 
+        // Los de comité se muestran si son próximos (evita lista enorme),
+        // pero los eventos creados por mí se muestran siempre que estén aprobados
+        // para no dejar fuera el chat del creador.
         const eventosComiteFuturos = eventosComite.filter(esFuturo);
 
         const eventosCreados = Array.isArray(dataCreados)
           ? dataCreados.filter(e => {
             return e.estado === 'aprobado'
-              && String(e.idacademico) === String(userId)
-              && esFuturo(e);
+              && String(e.idacademico) === String(userId);
           })
           : [];
 
