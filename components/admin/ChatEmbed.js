@@ -655,7 +655,7 @@ const VistaEvento = ({ evento, userId, userRole, userName, onVolver, onRoomChang
   );
 };
 
-const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, activeRoom = null, comandoAbrirPrivado = null, onComandoAplicado = null }) => {
+const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, activeRoom = null, comandoAbrirPrivado = null, onComandoAplicado = null, comandoAbrirSala = null, onComandoSalaAplicado = null, onPrivadoLeido = null }) => {
   const [tabMain, setTabMain]           = useState('grupo'); // 'grupo' | 'personal'
   const [vista, setVista]               = useState('eventos'); // 'chat' (general) | 'eventos'
   const [eventos, setEventos]           = useState([]);
@@ -746,9 +746,11 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
     setAviso(null);
     if (roomId === 'general') { setVista('chat'); setEventoActual(null); setChatPrivado(null); return; }
     if (roomId.startsWith('private_')) {
+      setEventoActual(null); setVista('eventos');
       setChatPrivado({ idusuario: String(aviso.userId), nombre: aviso.userName || 'Usuario', roomId });
       return;
     }
+    setChatPrivado(null); setVista('eventos');
     irAEvento(roomId);
   };
 
@@ -938,7 +940,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
         roomId={chatPrivado.roomId}
         userId={userId} userRole={userRole} userName={userName}
         onRoomChange={onRoomChangeRef.current}
-        onVolver={() => setChatPrivado(null)}
+        onVolver={() => { setChatPrivado(null); if (onRoomChangeRef.current) onRoomChangeRef.current(null); }}
       />
     );
   }
