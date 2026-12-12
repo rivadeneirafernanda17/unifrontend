@@ -658,6 +658,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
   const [aviso, setAviso]               = useState(null);
   const [busquedaGrupo, setBusquedaGrupo]   = useState('');
   const [busquedaPersonal, setBusquedaPersonal] = useState('');
+  const [filtroFecha, setFiltroFecha]   = useState('todos');
   const avisoTimer = useRef(null);
   const activeRoomRef = useRef(activeRoom);
   const contactosRef = useRef(contactos);
@@ -882,10 +883,21 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comandoAbrirPrivado, userId]);
 
+  const hoy = hoyStr();
+  const en7 = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+  const en30 = (() => { const d = new Date(); d.setDate(d.getDate() + 30); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
   const qGrupo = busquedaGrupo.trim().toLowerCase();
-  const eventosFiltrados = qGrupo
-    ? eventos.filter((e) => (e.nombreevento || '').toLowerCase().includes(qGrupo))
-    : eventos;
+  const eventosFiltrados = eventos.filter((e) => {
+    if (qGrupo && !(e.nombreevento || '').toLowerCase().includes(qGrupo)) return false;
+    const f = fechaStr(e);
+    if (filtroFecha === 'todos') return true;
+    if (!f) return false;
+    if (filtroFecha === 'hoy') return f === hoy;
+    if (filtroFecha === 'semana') return f >= hoy && f <= en7;
+    if (filtroFecha === 'mes') return f >= hoy && f <= en30;
+    if (filtroFecha === 'pasados') return f < hoy;
+    return true;
+  });
 
   const qPersonal = busquedaPersonal.trim().toLowerCase();
   const contactosFiltrados = qPersonal
@@ -1130,6 +1142,32 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
                 </TouchableOpacity>
               ) : null}
             </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 8 }}>
+              {[
+                { id: 'todos', label: 'Todos' },
+                { id: 'hoy', label: 'Hoy' },
+                { id: 'semana', label: '7 días' },
+                { id: 'mes', label: '30 días' },
+                { id: 'pasados', label: 'Pasados' },
+              ].map((f) => {
+                const activo = filtroFecha === f.id;
+                return (
+                  <TouchableOpacity
+                    key={f.id}
+                    onPress={() => setFiltroFecha(f.id)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16,
+                      backgroundColor: activo ? COLORS.primary : COLORS.white,
+                      borderWidth: 1, borderColor: activo ? COLORS.primary : COLORS.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: activo ? '#fff' : COLORS.textSecondary }}>
+                      {f.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
 
           {abriendoEvento && (
@@ -1251,7 +1289,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
                 );
               })}
               <Text style={{ textAlign: 'center', color: '#a6aab2', fontSize: 11, marginVertical: 6 }}>
-                {!qGrupo && eventosFiltrados.length > 0 ? 'Solo se muestran eventos próximos' : ''}
+                {eventosFiltrados.length > 0 ? `${eventosFiltrados.length} evento(s)` : ''}
               </Text>
             </ScrollView>
           )}
