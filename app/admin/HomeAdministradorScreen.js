@@ -654,13 +654,14 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange }) => {
     cargarEventos();
   }, []);
 
-  const conectarSala = (eventoId) => {
+  const conectarSala = async (eventoId) => {
     salaRef.current = String(eventoId);
     onRoomChangeRef.current && onRoomChangeRef.current(String(eventoId));
     setMessages([]);
     setVista('chat');
 
-    import('socket.io-client').then(mod => {
+    try {
+      const mod = await import('socket.io-client');
       ioRef.current = mod.io || mod.default;
 
       // Desconectar anterior si existe
@@ -668,19 +669,27 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange }) => {
         socketRef.current.disconnect();
       }
 
+      // El backend exige JWT en el handshake
+      const token = await getTokenAsync();
+      if (!token) {
+        Alert.alert('Sesión expirada', 'Inicia sesión de nuevo para usar el chat.');
+        return;
+      }
+
       const socket = ioRef.current(API_BASE_URL, {
-        transports: Platform.OS === 'web' ? ['polling', 'websocket'] : ['websocket']
+        auth: { token },
+        transports: Platform.OS === 'web' ? ['polling', 'websocket'] : ['websocket'],
       });
       socketRef.current = socket;
 
       socket.on('connect', () => {
         setConnected(true);
-        socket.emit('join_event', {
-          eventoId: String(eventoId),
-          userId,
-          role: userRole,
-          userName: userName || userId
-        });
+        socket.emit('join_event', { eventoId: String(eventoId) });
+      });
+
+      socket.on('connect_error', (err) => {
+        console.warn('chat admin: error de conexión socket', err?.message);
+        setConnected(false);
       });
 
       socket.on('disconnect', () => setConnected(false));
@@ -711,7 +720,9 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange }) => {
         setBotTyping(true);
         setTimeout(() => setBotTyping(false), 2000);
       });
-    });
+    } catch (e) {
+      console.warn('chat admin: no se pudo iniciar socket', e?.message);
+    }
   };
 
   const abrirChat = (evento) => {
