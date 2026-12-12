@@ -55,7 +55,7 @@ export default function EventoChatScreen() {
         return;
       }
 
-      socket = io(BACKEND_URL, { transports: ['websocket'] });
+      socket = io(BACKEND_URL, { auth: { token }, transports: ['websocket'] });
       socketRef.current = socket;
 
       socket.on('connect', () => {

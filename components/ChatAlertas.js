@@ -89,6 +89,7 @@ export default function ChatAlertas({ userId, userRole, userName, activeRoom = n
         const io = mod.io || mod.default;
 
         socket = io(API_BASE_URL, {
+          auth: token ? { token } : undefined,
           transports: ['websocket'],
           reconnection: true,
           reconnectionAttempts: 5,

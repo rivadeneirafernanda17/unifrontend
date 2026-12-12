@@ -672,6 +672,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange, noLeidos = {}, ac
         const mod = await import('socket.io-client');
         const io = mod.io || mod.default;
         socket = io(API_BASE_URL, {
+          auth: token ? { token } : undefined,
           transports: ['websocket'],
           reconnection: true,
           reconnectionAttempts: 5,
