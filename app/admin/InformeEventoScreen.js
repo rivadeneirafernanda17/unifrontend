@@ -1013,7 +1013,7 @@ const InformeEventoScreen = () => {
                     <Ionicons name={iconMap[tipo]} size={16} color={COLORS.grayText} style={styles.listIcon} />
                     <Text style={styles.listText}>{r.cantidad || 1} x {r.nombre_recurso}</Text>
                   </View>
-                ))
+                ))}
               </View>
             );
           })}
