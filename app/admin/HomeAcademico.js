@@ -228,7 +228,7 @@ const diasAntesEvento = (fechaStr) => {
   return fecha.isValid() ? fecha.startOf('day').diff(dayjs().startOf('day'), 'day') : null;
 };
 
-const ProgresoEventoCard = ({ evento, router }) => {
+const ProgresoEventoCard = ({ evento, router, currentUserId }) => {
   const breathe = useRef(new Animated.Value(0)).current;
 
   const estRaw = String((evento && evento.estado) || 'pendiente').toLowerCase();
@@ -278,6 +278,7 @@ const ProgresoEventoCard = ({ evento, router }) => {
   const chipIcon = esHoy ? 'play' : 'time-outline';
 
   const irA = (ruta) => router.push(ruta);
+  const esCreador = currentUserId != null && String(evento.academico?.id) === String(currentUserId);
 
   let ctaTipo = 'detalle';
   let ctaLabel = 'Ver detalles';
@@ -296,7 +297,7 @@ const ProgresoEventoCard = ({ evento, router }) => {
     ctaIcon = 'rocket-outline';
     ctaSub = 'El evento terminó. Registra asistencia, fotos y resultados. El informe cierra el proceso.';
     ctaOnPress = () => irA(`/admin/InformeEventoScreen?eventId=${evento.idevento}`);
-  } else if (estKey === 'aprobado' && faseActual === 2) {
+  } else if (estKey === 'aprobado' && faseActual === 2 && esCreador) {
     ctaLabel = 'Siguiente paso: Programar evento';
     ctaIcon = 'calendar-outline';
     ctaSub = 'El comité aprobó tu evento. Elige fecha y recursos disponibles.';
@@ -566,6 +567,7 @@ const HomeAcademicoScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [proximoEvento, setProximoEvento] = useState(null);
+  const [puedeProgramar, setPuedeProgramar] = useState(false);
   const [eventosPorEstado, setEventosPorEstado] = useState(null);
   const [tendenciaMensual, setTendenciaMensual] = useState(null);
   const [estadosBarra, setEstadosBarra] = useState(null);
@@ -827,13 +829,15 @@ const HomeAcademicoScreen = () => {
       const counts = { aprobado: 0, pendiente: 0, rechazado: 0, vencido: 0, cancelado: 0, completado: 0 };
       let events = [];
       let statsCards = [];
+      let currentUserId = null;
 
       if (prof.status === 'fulfilled' && prof.value && prof.value.data) {
         const u = prof.value.data;
+        currentUserId = u.id || u.idusuario || u.user_id || u.iduser || null;
         setNombreUsuario(u.nombre || params.nombre || 'Académico');
         setFacultadUsuario(u.facultad || '');
         setTelegramUsername(u.telegram_username || '');
-        setChatUserId(u.id || u.idusuario || u.user_id || u.iduser || null);
+        setChatUserId(currentUserId);
         const chatId = u.telegram_chat_id;
         setIsTelegramLinked(chatId !== null && chatId !== undefined && chatId !== '' && chatId !== 'null' && chatId !== 'undefined');
       }
@@ -874,7 +878,9 @@ const HomeAcademicoScreen = () => {
         const pendientesInforme = events
           .filter(isInReportWindow)
           .sort((a, b) => new Date(a.fechaevento || 0) - new Date(b.fechaevento || 0));
-        setProximoEvento(activos[0] || pendientesInforme[0] || null);
+        const proximo = activos[0] || pendientesInforme[0] || null;
+        setProximoEvento(proximo);
+        setPuedeProgramar(events.some((ev) => String(ev.academico?.id) === String(currentUserId)));
         events.forEach((ev) => {
           const k = String(ev.estado || 'pendiente').toLowerCase();
           if (counts[k] !== undefined) counts[k] += 1;
@@ -989,7 +995,7 @@ const adminActions = [
     { id: '1', title: 'Pendientes', icon: 'timer-outline', route: '/admin/EventosPendientes', color: COLORS.warning, description: 'En espera de aprobación', tab: 'gestion', badge: `${dashboardStats.find((s) => s.title === 'Pendientes')?.value ?? '0'} pendientes` },
     { id: '2', title: 'Aprobados', icon: 'checkmark-circle-outline', route: '/admin/EventosAprobados', color: COLORS.success, description: 'Eventos aprobados', tab: 'gestion' },
     { id: '3', title: 'Rechazados', icon: 'close-circle-outline', route: '/admin/EventosRechazados', color: COLORS.accent, description: 'Eventos rechazados', tab: 'gestion' },
-    { id: '4', title: 'Programación', icon: 'calendar-outline', route: '/admin/SeleccionarProgramacionEvento', color: COLORS.info, description: 'Elige evento aprobado para programar', tab: 'gestion' },
+    ...(puedeProgramar ? [{ id: '4', title: 'Programación', icon: 'calendar-outline', route: '/admin/SeleccionarProgramacionEvento', color: COLORS.info, description: 'Elige evento aprobado para programar', tab: 'gestion' }] : []),
     { id: '5', title: 'Vencidos', icon: 'alert-circle-outline', route: '/admin/EventosVencidos', color: COLORS.secondary, description: 'Eventos vencidos', tab: 'gestion' },
     { id: '6', title: 'Completados', icon: 'trophy-outline', route: '/admin/EventosCompletados', color: COLORS.info, description: 'Fase 3 finalizada', tab: 'gestion' },
     { id: '7', title: 'Comité', icon: 'people-outline', route: '/admin/EventosComite', color: COLORS.secondary, description: 'Eventos donde eres comité', tab: 'comite' },
@@ -1025,7 +1031,7 @@ const adminActions = [
 
         {proximoEvento ? (
           <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
-            <ProgresoEventoCard evento={proximoEvento} router={router} />
+            <ProgresoEventoCard evento={proximoEvento} router={router} currentUserId={chatUserId} />
           </View>
         ) : null}
 
