@@ -48,6 +48,86 @@ const COLORS = {
   grayText: '#64748b',
   darkText: '#1e293b',
   border: '#e2e8f0',
+  overlay: 'rgba(15, 23, 42, 0.7)',
+  cardShadow: '#000000',
+  notificationUnread: '#e6f0ff',
+  notificationRead: '#ffffff',
+};
+
+const STATUS_CONFIG = {
+  pendiente: { label: 'Pendiente', fg: '#B45309', bg: '#FEF3C7', icon: 'time-outline' },
+  aprobado: { label: 'Aprobado', fg: '#C44200', bg: '#FFF0E6', icon: 'checkmark-circle-outline' },
+  rechazado: { label: 'Rechazado', fg: '#B91C1C', bg: '#FEE2E2', icon: 'close-circle-outline' },
+  cancelado: { label: 'Cancelado', fg: '#0F172A', bg: '#D1D5DB', icon: 'ban-outline' },
+  vencido: { label: 'Vencido', fg: '#C2410C', bg: '#FFF0E6', icon: 'alert-circle-outline' },
+  completado: { label: 'Completado', fg: '#1D4ED8', bg: '#DBEAFE', icon: 'flag-outline' },
+  finalizado: { label: 'Finalizado', fg: '#1e293b', bg: '#F3F4F6', icon: 'checkmark-done-outline' },
+};
+
+const STATUS_LABELS = {
+  pendiente: 'Pendiente',
+  aprobado: 'Aprobado',
+  rechazado: 'Rechazado',
+  cancelado: 'Cancelado',
+  vencido: 'Vencido',
+  completado: 'Completado',
+  finalizado: 'Finalizado',
+};
+
+const PHASES = [
+  { number: 1, label: 'Planeación', icon: 'document-text-outline', color: COLORS.info },
+  { number: 2, label: 'Revisión y aprobación', icon: 'clipboard-outline', color: COLORS.secondary },
+  { number: 3, label: 'Programación', icon: 'calendar-outline', color: COLORS.success },
+  { number: 4, label: 'Ejecución', icon: 'play-circle-outline', color: COLORS.purple },
+  { number: 5, label: 'Cierre e informe', icon: 'checkmark-done-outline', color: COLORS.grayText },
+];
+
+const StatusPill = ({ status }) => {
+  const key = String(status || '').toLowerCase();
+  const cfg = STATUS_CONFIG[key] || {
+    label: key || 'Sin estado',
+    fg: COLORS.grayText,
+    bg: COLORS.grayLight,
+    icon: 'help-circle-outline',
+  };
+  return (
+    <View style={styles.statusPill} accessibilityLabel={`Estado: ${cfg.label}`}>
+      <Ionicons name={cfg.icon} size={14} color={cfg.fg} />
+      <Text style={styles.statusPillText}>{cfg.label}</Text>
+    </View>
+  );
+};
+
+const MetaChip = ({ icon, text, color = COLORS.primary }) => (
+  <View style={styles.metaChip}>
+    <Ionicons name={icon} size={15} color={color} />
+    <Text style={styles.metaChipText} numberOfLines={2}>{text}</Text>
+  </View>
+);
+
+const PhaseTimeline = ({ current }) => {
+  const cur = Math.min(Math.max(Number(current) || 1, 1), PHASES.length);
+  return (
+    <View style={styles.timelineWrap}>
+      {PHASES.map((ph, idx) => {
+        const done = ph.number <= cur;
+        const prevDone = idx > 0 ? PHASES[idx - 1].number <= cur : false;
+        const nextDone = idx < PHASES.length - 1 ? PHASES[idx + 1].number <= cur : false;
+        return (
+          <View key={ph.number} style={styles.timelineStep}>
+            <View style={styles.timelineTrack}>
+              <View style={styles.timelineLine} />
+              <View style={styles.timelineDot}>
+                <Ionicons name={done ? ph.icon : 'ellipse-outline'} size={13} color={done ? COLORS.white : '#94A3B8'} />
+              </View>
+              <View style={styles.timelineLine} />
+            </View>
+            <Text style={[styles.timelineLabel, done && { color: ph.color, fontWeight: '700' }]} numberOfLines={2}>{ph.label}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
 };
 
 const formatDate = (dateString) => {
@@ -101,6 +181,11 @@ const InformeEventoScreen = () => {
   const [leccionesAprendidas, setLeccionesAprendidas] = useState('');
   const [informeFinalizado, setInformeFinalizado] = useState(false);
   const [showInscritos, setShowInscritos] = useState(false);
+
+  const canPrint = true;
+  const canFinalize = !informeFinalizado && !readOnly;
+  const canBack = true;
+  const hasActions = canPrint || canFinalize || canBack;
   const [inscritos, setInscritos] = useState([]);
   const [loadingInscritos, setLoadingInscritos] = useState(false);
 
@@ -336,163 +421,185 @@ const InformeEventoScreen = () => {
   };
 
     const buildInformeHtml = () => {
-    return `<html><head><meta charset="UTF-8"><style>
-      @page { margin: 1.5cm; }
-      body { font-family: Arial, sans-serif; color: #333; font-size: 12px; }
-      h1 { color: #C44200; border-bottom: 2px solid #C44200; padding-bottom: 5px; font-size: 22px; }
-      h2 { color: #C44200; border-bottom: 1px solid #C44200; padding-bottom: 3px; font-size: 16px; margin-top: 20px; }
-      .section-title { background: #C44200; color: #fff; font-weight: bold; padding: 6px 10px; margin-top: 20px; margin-bottom: 10px; font-size: 14px; border-radius: 4px; }
-      table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-      th { background: #f4f4f4; font-weight: bold; }
-      td, th { border: 1px solid #ccc; padding: 6px; font-size: 11px; }
-      .balance-box { background: #ecf0f1; padding: 10px; font-weight: bold; text-align: right; margin-top: 10px; border-radius: 4px; font-size: 14px; }
-      .text-block { background: #f9f9f9; padding: 10px; border-left: 4px solid #C44200; margin-bottom: 10px; white-space: pre-wrap; }
-      ul { margin: 0; padding-left: 20px; }
-    </style></head><body>
-      <h1>Informe del Evento: ${event?.title || ''}</h1>
-      
-      <div class="section-title">1. DATOS GENERALES DEL EVENTO</div>
-      <table>
-        <tr><td style="width:25%; background:#f4f4f4;"><strong>Fecha</strong></td><td>${event?.date || '-'}</td><td style="width:25%; background:#f4f4f4;"><strong>Hora</strong></td><td>${event?.time || '-'}</td></tr>
-        <tr><td style="background:#f4f4f4;"><strong>Ubicación</strong></td><td colspan="3">${event?.location || '-'}</td></tr>
-        <tr><td style="background:#f4f4f4;"><strong>Responsable</strong></td><td>${event?.responsable || '-'}</td><td style="background:#f4f4f4;"><strong>Fase / Estado</strong></td><td>Fase ${event?.idfase || 1} / ${event?.status || '-'}</td></tr>
-        ${event?.creador ? `<tr><td style="background:#f4f4f4;"><strong>Propuesto por</strong></td><td colspan="3">${event.creador.nombre} (${event.creador.role})</td></tr>` : ''}
-        ${event?.Clasificacion ? `<tr><td style="background:#f4f4f4;"><strong>Clasificación</strong></td><td colspan="3">${event.Clasificacion.nombreClasificacion} - ${event.Clasificacion.nombresubcategoria}</td></tr>` : ''}
-      </table>
+    const esc = (value) => String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
-      ${event?.tiposEvento && event.tiposEvento.length > 0 ? `
-        <h2>Tipos de Evento</h2>
-        <ul>${event.tiposEvento.map(t => `<li>${t.nombretipo || 'Tipo'}</li>`).join('')}</ul>
-      ` : ''}
+    const formatDateHtml = (dateString) => {
+      if (!dateString) return 'No especificada';
+      try {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
+      } catch { return dateString; }
+    };
 
-      ${event?.objetivosPDI && event.objetivosPDI.length > 0 ? `
-        <h2>Objetivos del PDI Institucional</h2>
-        <ul>${event.objetivosPDI.map(p => `<li>${p}</li>`).join('')}</ul>
-      ` : ''}
+    const getFaseResueltaHtml = (event) => {
+      if (!event) return { number: 1, label: 'Planeación' };
+      const resolved = resolveCurrentPhase(event.status, event.idfase, null, event.fechaEventoRaw, event.horaevento);
+      const phase = PHASES_TIMELINE.find(p => p.number === resolved.phase) || PHASES_TIMELINE[0];
+      return { number: phase.number, label: phase.label };
+    };
 
-      ${event?.actividadesPrevias && event.actividadesPrevias.length > 0 ? `
-        <div class="section-title">2. ACTIVIDADES PREVIAS</div>
-        <table>
-          <tr><th>Actividad</th><th>Responsable</th><th>Inicio</th><th>Fin</th></tr>
-          ${event.actividadesPrevias.map(a => `<tr><td>${a.nombre || '-'}</td><td>${a.responsable || '-'}</td><td>${formatDate(a.fecha_inicio)}</td><td>${formatDate(a.fecha_fin)}</td></tr>`).join('')}
+    const activitiesHtml = (titulo, lista) => {
+      if (!Array.isArray(lista) || lista.length === 0) return '';
+      return `
+        <div class="section">
+          <div class="section-title">${esc(titulo)}</div>
+          <table class="main-table">
+            ${lista.map((a) => `
+              <tr>
+                <td class="t-label">${esc(a.nombre || 'Actividad')}</td>
+                <td>
+                  <strong>Responsable:</strong> ${esc(a.responsable || 'No especificado')}<br/>
+                  <strong>Inicio:</strong> ${esc(formatDateHtml(a.fecha_inicio))}
+                  &nbsp;·&nbsp; <strong>Fin:</strong> ${esc(formatDateHtml(a.fecha_fin))}
+                </td>
+              </tr>
+            `).join('')}
+          </table>
+        </div>`;
+    };
+
+    const serviciosHtml = Array.isArray(event.serviciosContratados) && event.serviciosContratados.length > 0 ? `
+      <div class="section">
+        <div class="section-title">Servicios Contratados</div>
+        <table class="main-table">
+          ${event.serviciosContratados.map((s) => `
+            <tr>
+              <td class="t-label">${esc(s.nombreservicio || 'Servicio')}</td>
+              <td>
+                ${s.caracteristicas ? `<strong>Características:</strong> ${esc(s.caracteristicas)}<br/>` : ''}
+                <strong>Fecha entrega:</strong> ${esc(formatDateHtml(s.fechadeentrega))}
+                ${s.observaciones ? `<br/><strong>Obs:</strong> ${esc(s.observaciones)}` : ''}
+              </td>
+            </tr>
+          `).join('')}
         </table>
-      ` : ''}
+      </div>` : '';
 
-      ${event?.actividadesDurante && event.actividadesDurante.length > 0 ? `
-        <div class="section-title">3. ACTIVIDADES DURANTE EL EVENTO</div>
-        <table>
-          <tr><th>Actividad</th><th>Responsable</th><th>Inicio</th><th>Fin</th></tr>
-          ${event.actividadesDurante.map(a => `<tr><td>${a.nombre || '-'}</td><td>${a.responsable || '-'}</td><td>${formatDate(a.fecha_inicio)}</td><td>${formatDate(a.fecha_fin)}</td></tr>`).join('')}
-        </table>
-      ` : ''}
-
-      ${event?.actividadesPost && event.actividadesPost.length > 0 ? `
-        <div class="section-title">4. ACTIVIDADES DESPUÉS DEL EVENTO</div>
-        <table>
-          <tr><th>Actividad</th><th>Responsable</th><th>Inicio</th><th>Fin</th></tr>
-          ${event.actividadesPost.map(a => `<tr><td>${a.nombre || '-'}</td><td>${a.responsable || '-'}</td><td>${formatDate(a.fecha_inicio)}</td><td>${formatDate(a.fecha_fin)}</td></tr>`).join('')}
-        </table>
-      ` : ''}
-
-      ${event?.serviciosContratados && event.serviciosContratados.length > 0 ? `
-        <div class="section-title">5. SERVICIOS CONTRATADOS</div>
-        <table>
-          <tr><th>Servicio</th><th>Características</th><th>Fecha Entrega</th><th>Observaciones</th></tr>
-          ${event.serviciosContratados.map(s => `<tr><td>${s.nombreservicio || '-'}</td><td>${s.caracteristicas || '-'}</td><td>${formatDate(s.fechadeentrega)}</td><td>${s.observaciones || '-'}</td></tr>`).join('')}
-        </table>
-      ` : ''}
-
-      ${event?.layout ? `
-        <div class="section-title">LAYOUT DEL EVENTO</div>
-        <p><strong>${event.layout.nombre || 'Layout'}</strong> ${event.layout.url_imagen ? '(Imagen disponible en la plataforma)' : ''}</p>
-      ` : ''}
-
-      ${event?.comite && event.comite.length > 0 ? `
-        <div class="section-title">6. COMITÉ DEL EVENTO</div>
-        <table>
-          <tr><th>Nombre</th><th>Rol</th><th>Email</th></tr>
-          ${event.comite.map(m => `<tr><td>${[m.nombre, m.apellidopat, m.apellidomat].filter(Boolean).join(' ')}</td><td>${m.role === 'academico' ? 'Académico' : m.role}</td><td>${m.email}</td></tr>`).join('')}
-        </table>
-      ` : ''}
-
-      ${event?.recursos && event.recursos.length > 0 ? `
-        <div class="section-title">7. RECURSOS SOLICITADOS</div>
-        <table>
-          <tr><th>Tipo</th><th>Recurso</th><th>Cantidad</th></tr>
-          ${event.recursos.map(r => `<tr><td>${r.recurso_tipo === 'tecnologico' ? 'Tecnológico' : r.recurso_tipo === 'mobiliario' ? 'Mobiliario' : 'Vajilla'}</td><td>${r.nombre_recurso}</td><td>${r.cantidad || 1}</td></tr>`).join('')}
-        </table>
-      ` : ''}
-
-      ${event?.presupuesto ? `
-        <div class="section-title">8. PRESUPUESTO ESPERADO (PLANIFICADO)</div>
+    const presupuestoHtml = event.presupuesto ? `
+      <div class="section">
+        <div class="section-title">Presupuesto del Evento</div>
         ${event.egresos && event.egresos.length > 0 ? `
-          <h2>Egresos Esperados</h2>
-          <table>
-            <tr><th style="width:50%">Descripción</th><th style="width:10%">Cant.</th><th style="width:20%">Precio</th><th style="width:20%">Total</th></tr>
-            ${event.egresos.map(e => `<tr><td>${e.descripcion}</td><td style="text-align:center">${e.cantidad}</td><td style="text-align:right">Bs ${parseFloat(e.precio_unitario).toFixed(2)}</td><td style="text-align:right">Bs ${parseFloat(e.total).toFixed(2)}</td></tr>`).join('')}
-            <tr style="background:#f4f4f4; font-weight:bold"><td colspan="3" style="text-align:right">TOTAL EGRESOS:</td><td style="text-align:right">Bs ${(totalEgresosEsperado || 0).toFixed(2)}</td></tr>
-          </table>
-        ` : ''}
+          <h3>Egresos</h3>
+          <table class="money-table">
+            <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead>
+            <tbody>
+              ${event.egresos.map((e) => `
+                <tr>
+                  <td>${esc(e.descripcion)}</td>
+                  <td class="num" style="text-align:center">${e.cantidad}</td>
+                  <td class="num" style="text-align:right">Bs ${parseFloat(e.precio_unitario).toFixed(2)}</td>
+                  <td class="num strong" style="text-align:right">Bs ${parseFloat(e.total).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>` : ''}
+        <div class="detail-row"><span class="label">Total egresos:</span> <span class="negative">Bs ${(event.presupuesto.total_egresos || 0).toFixed(2)}</span></div>
         ${event.ingresos && event.ingresos.length > 0 ? `
-          <h2>Ingresos Esperados</h2>
-          <table>
-            <tr><th style="width:50%">Descripción</th><th style="width:10%">Cant.</th><th style="width:20%">Precio</th><th style="width:20%">Total</th></tr>
-            ${event.ingresos.map(i => `<tr><td>${i.descripcion}</td><td style="text-align:center">${i.cantidad}</td><td style="text-align:right">Bs ${parseFloat(i.precio_unitario).toFixed(2)}</td><td style="text-align:right">Bs ${parseFloat(i.total).toFixed(2)}</td></tr>`).join('')}
-            <tr style="background:#f4f4f4; font-weight:bold"><td colspan="3" style="text-align:right">TOTAL INGRESOS:</td><td style="text-align:right">Bs ${(totalIngresosEsperado || 0).toFixed(2)}</td></tr>
-          </table>
-        ` : ''}
-        <div class="balance-box">BALANCE ESPERADO: Bs ${(balanceEsperado || 0).toFixed(2)}</div>
-      ` : ''}
+          <h3>Ingresos</h3>
+          <table class="money-table">
+            <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead>
+            <tbody>
+              ${event.ingresos.map((i) => `
+                <tr>
+                  <td>${esc(i.descripcion)}</td>
+                  <td class="num" style="text-align:center">${i.cantidad}</td>
+                  <td class="num" style="text-align:right">Bs ${parseFloat(i.precio_unitario).toFixed(2)}</td>
+                  <td class="num strong" style="text-align:right">Bs ${parseFloat(i.total).toFixed(2)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>` : ''}
+        <div class="detail-row"><span class="label">Total ingresos:</span> <span class="positive">Bs ${(event.presupuesto.total_ingresos || 0).toFixed(2)}</span></div>
+        <div class="balance">Balance económico: Bs ${(event.presupuesto.balance || 0).toFixed(2)}</div>
+      </div>` : '';
 
-      ${event?.resultados ? `
-        <div class="section-title">9. RESULTADOS ESPERADOS</div>
-        <table>
-          <tr><td style="width:30%; background:#f4f4f4;"><strong>Participación Esperada</strong></td><td>${event.resultados.participacion_esperada || '-'}</td></tr>
-          <tr><td style="background:#f4f4f4;"><strong>Satisfacción Esperada</strong></td><td>${event.resultados.satisfaccion_esperada || '-'}</td></tr>
-          <tr><td style="background:#f4f4f4;"><strong>Otros Resultados</strong></td><td>${event.resultados.otros_resultados || '-'}</td></tr>
-        </table>
-      ` : ''}
+    const moneyRows = (lista) => Array.isArray(lista) && lista.length > 0 ? `
+      <table class="money-table">
+        <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead>
+        <tbody>
+          ${lista.map((item) => `
+            <tr>
+              <td>${esc(item.descripcion || '—')}</td>
+              <td class="num" style="text-align:center">${item.cantidad ?? 0}</td>
+              <td class="num" style="text-align:right">Bs ${(Number(item.precio_unitario) || 0).toFixed(2)}</td>
+              <td class="num strong" style="text-align:right">Bs ${(Number(item.total) || 0).toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>` : '';
 
-     
-     
-      <div class="section-title">12. INDICADORES REALES (ESPERADO vs REAL)</div>
-      <table>
-        <tr><th style="width:30%">Indicador</th><th style="width:35%">Esperado</th><th style="width:35%">Real</th></tr>
-        <tr><td><strong>Participación</strong></td><td>${event?.resultados?.participacion_esperada || '-'}</td><td>${participacionReal || '-'}</td></tr>
-        <tr><td><strong>Índice de Satisfacción</strong></td><td>${event?.resultados?.satisfaccion_esperada || '-'}</td><td>${satisfaccionReal || '-'}</td></tr>
-        <tr><td><strong>Otros Resultados</strong></td><td>${event?.resultados?.otros_resultados || '-'}</td><td>${otrosResultadosReal || '-'}</td></tr>
-      </table>
+    const estadoLabel = STATUS_LABELS[String(event.status || '').toLowerCase()] || event.status || 'Sin estado';
+    const generadoEn = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    const fasesRow = Array.isArray(event.fases) && event.fases.length > 0
+      ? (event.fases.map((f) => (f?.nrofase ? `Fase ${f.nrofase}` : null)).filter(Boolean).join(' · ') || `Fase ${event.idfase || 1}`)
+      : `Fase ${event.idfase || 1}`;
 
-      <div class="section-title">13. BALANCE ECONÓMICO REAL</div>
-      ${Array.isArray(egresosReales) && egresosReales.some(e => e.descripcion) ? `
-        <h2>Egresos Reales</h2>
-        <table>
-          <tr><th style="width:50%">Descripción</th><th style="width:10%">Cant.</th><th style="width:20%">Precio</th><th style="width:20%">Total</th></tr>
-          ${egresosReales.filter(e => e.descripcion || e.cantidad || e.precio_unitario).map(e => `<tr><td>${e.descripcion || '-'}</td><td style="text-align:center">${e.cantidad || 0}</td><td style="text-align:right">Bs ${parseFloat(e.precio_unitario || 0).toFixed(2)}</td><td style="text-align:right">Bs ${parseFloat(e.total || 0).toFixed(2)}</td></tr>`).join('')}
-          <tr style="background:#f4f4f4; font-weight:bold"><td colspan="3" style="text-align:right">TOTAL EGRESOS REALES:</td><td style="text-align:right">Bs ${(totalEgresosReal || 0).toFixed(2)}</td></tr>
-        </table>
-      ` : ''}
-      
-      ${Array.isArray(ingresosReales) && ingresosReales.some(i => i.descripcion) ? `
-        <h2>Ingresos Reales</h2>
-        <table>
-          <tr><th style="width:50%">Descripción</th><th style="width:10%">Cant.</th><th style="width:20%">Precio</th><th style="width:20%">Total</th></tr>
-          ${ingresosReales.filter(i => i.descripcion || i.cantidad || i.precio_unitario).map(i => `<tr><td>${i.descripcion || '-'}</td><td style="text-align:center">${i.cantidad || 0}</td><td style="text-align:right">Bs ${parseFloat(i.precio_unitario || 0).toFixed(2)}</td><td style="text-align:right">Bs ${parseFloat(i.total || 0).toFixed(2)}</td></tr>`).join('')}
-          <tr style="background:#f4f4f4; font-weight:bold"><td colspan="3" style="text-align:right">TOTAL INGRESOS REALES:</td><td style="text-align:right">Bs ${(totalIngresosReal || 0).toFixed(2)}</td></tr>
-        </table>
-      ` : ''}
+    // HTML para segmentos
+    const segmentosHtml = () => {
+      if (!event.objetivosPDI || event.objetivosPDI.length === 0) return '';
+      // Simplified segmentos display
+      return '<div class="section"><div class="section-title">Objetivos del PDI Institucional</div><ul>' + 
+        (event.objetivosPDI || []).map(p => '<li>' + esc(p) + '</li>').join('') + 
+        '</ul></div>';
+    };
 
-      <div class="section-title">14. INFORMACIÓN PARA LA NOTA DE PRENSA</div>
-      <div class="text-block">${infoPrensa || 'Sin información registrada.'}</div>
+    // HTML para objetivos
+    const objetivosHtml = () => {
+      if (!event.tiposEvento || event.tiposEvento.length === 0) return '';
+      return '<div class="section"><div class="section-title">Tipos de Evento</div><ul>' + 
+        (event.tiposEvento || []).map(t => '<li>' + esc(t.nombretipo || 'Tipo') + '</li>').join('') + 
+        '</ul></div>';
+    };
 
-      <div class="section-title">15. ANÁLISIS DE DESVIACIONES CRÍTICAS/SIGNIFICATIVAS</div>
-      <div class="text-block">${analisisDesviaciones || 'Sin análisis registrado.'}</div>
+    // HTML para recursos
+    const recursosHtml = () => {
+      if (!event.recursos || event.recursos.length === 0) return '';
+      const iconMap = { tecnologico: 'hardware-chip-outline', mobiliario: 'home-outline', vajilla: 'restaurant-outline' };
+      const labelMap = { tecnologico: 'Tecnológicos', mobiliario: 'Mobiliario', vajilla: 'Vajilla' };
+      const items = event.recursos.filter(r => r.recurso_tipo && ['tecnologico', 'mobiliario', 'vajilla'].includes(r.recurso_tipo));
+      if (items.length === 0) return '';
+      return '<div class="section"><div class="section-title">Recursos Solicitados</div>' +
+        Object.keys(iconMap).map(tipo => {
+          const filtered = items.filter(r => r.recurso_tipo === tipo);
+          if (filtered.length === 0) return '';
+          return '<strong>' + labelMap[tipo] + '</strong>: ' + filtered.map(r => `${r.cantidad || 1} x ${r.nombre_recurso}`).join(', ');
+        }).join('<br/>') + '</div>';
+    };
 
-      <div class="section-title">16. LECCIONES APRENDIDAS</div>
-      <div class="text-block">${leccionesAprendidas || 'Sin lecciones registradas.'}</div>
+    // HTML para layout
+    const layoutHtml = () => {
+      if (!event.layout) return '';
+      const layoutImgUri = event.layout && event.layout.url_imagen 
+        ? 'https://unibackend-production-8e63e137.up.railway.app/uploads/' + event.layout.url_imagen 
+        : null;
+      return '<div class="section">' +
+        (layoutImgUri ? '<img src="' + esc(layoutImgUri) + '" style="width:100%;max-width:520px;border-radius:8px;margin-bottom:8px;" />' : '') +
+        '<div>' + (event.layout.nombre || 'Layout') + '</div>' +
+      '</div>';
+    };
 
-    </body></html>`;
-  };
+    // HTML para comite
+    const comiteHtml = () => {
+      if (!event.comite || event.comite.length === 0) return '';
+      return '<div class="section"><div class="section-title">Comité del Evento</div>' +
+        event.comite.map((m) => '<div>[' + [m.nombre, m.apellidopat, m.apellidomat].filter(Boolean).join(' ') || 'Miembro' + '] - ' + (m.role === 'academico' ? 'Académico' : m.role) + ' · ' + (m.email || 'Sin email') + '</div>').join('') +
+      '</div>';
+    };
+
+    // HTML para resultados
+    const resultadosHtml = () => {
+      if (!event.resultados) return '';
+      return '<div class="section"><div class="section-title">Resultados Esperados</div>' +
+        (event.resultados.participacion_esperada ? '<div class="detail-row"><span class="label">Participación:</span> ' + esc(event.resultados.participacion_esperada) + '</div>' : '') +
+        (event.resultados.satisfaccion_esperada ? '<div class="detail-row"><span class="label">Satisfacción:</span> ' + esc(event.resultados.satisfaccion_esperada) + '</div>' : '') +
+        (event.resultados.otros_resultados ? '<div class="detail-row"><span class="label">Otros:</span> ' + esc(event.resultados.otros_resultados) + '</div>' : '') +
+      '</div>';
+    };
 
   const generarPDF = async () => {
     const html = buildInformeHtml();
@@ -651,668 +758,379 @@ const InformeEventoScreen = () => {
 
   return (
     <View style={styles.screenContainer}>
-      <View style={styles.header}>
-        <View style={styles.headerBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerIconBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Volver" accessibilityRole="button">
-            <Ionicons name="arrow-back" size={24} color={COLORS.white} />
-          </TouchableOpacity>
-          <View style={styles.headerTitles}>
-            <Text style={styles.headerTitle}>Informe del Evento</Text>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>{event?.title}</Text>
+      {/* HERO CARD */}
+      <View style={styles.heroCard}>
+        {event.imageUrl ? (
+          <View style={styles.heroImageWrap}>
+            <Image source={{ uri: event.imageUrl }} style={styles.heroImage} resizeMode="cover" />
+            <View style={styles.heroFade} />
           </View>
-          <TouchableOpacity onPress={generarPDF} style={styles.headerIconBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Ver PDF e Imprimir" accessibilityRole="button">
-            <Ionicons name="print-outline" size={22} color={COLORS.white} />
-          </TouchableOpacity>
+        ) : (
+          <View style={styles.heroImagePlaceholder}>
+            <Ionicons name="calendar-clear-outline" size={42} color="rgba(255,255,255,0.85)" />
+            <Text style={styles.heroPlaceholderText}>Evento académico</Text>
+          </View>
+        )}
+        <View style={styles.heroBody}>
+          <View style={styles.heroTopRow}>
+            <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
+            <StatusPill status={event.status} />
+          </View>
+          <Text style={styles.heroSub} numberOfLines={2}>
+            {[event.date, event.time, event.location].filter(Boolean).join(' · ') || 'Sin fecha y ubicación especificadas'}
+          </Text>
+          <PhaseTimeline current={event.idfase} />
         </View>
       </View>
 
-      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-
-        <View style={styles.blockHeader}>
-          <Ionicons name="information-circle" size={22} color={COLORS.white} />
-          <Text style={styles.blockHeaderText}>A. DATOS DEL EVENTO</Text>
+      {/* DATOS GENERALES - META CHIP GRID */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>Datos Generales</Text>
+        <View style={styles.metaGrid}>
+          <MetaChip icon="calendar-outline" text={`Fecha: ${event.date}`} color={COLORS.primary} />
+          <MetaChip icon="time-outline" text={`Hora: ${event.time}`} color={COLORS.secondary} />
+          <MetaChip icon="location-outline" text={`Lugar: ${event.location}`} color={COLORS.primary} />
         </View>
+      </View>
 
-        {event?.imageUrl && <Image source={{ uri: event.imageUrl }} style={styles.eventImage} />}
-
+      {/* RESPONSABLE */}
+      {event.idfase >= 2 && event.responsable && (
         <View style={styles.sectionCard}>
-          <Text style={styles.eventTitle}>{event?.title}</Text>
-          <View style={styles.badgesRow}>
-            <View style={[styles.phaseBadge, { backgroundColor: COLORS.info }]}>
-              <Ionicons name="flag-outline" size={14} color={COLORS.white} />
-              <Text style={styles.phaseBadgeText}>Fase {getFaseResuelta(event).number}: {getFaseResuelta(event).label}</Text>
-            </View>
-            <View style={[styles.phaseBadge, { backgroundColor: ['aprobado', 'finalizado', 'completado'].includes(event?.status) ? COLORS.success : COLORS.warning }]}>
-              <Ionicons name={['aprobado', 'finalizado', 'completado'].includes(event?.status) ? 'checkmark-circle' : 'time-outline'} size={14} color={COLORS.white} />
-              <Text style={styles.phaseBadgeText}>{event?.status}</Text>
-            </View>
+          <Text style={styles.sectionTitle}>Responsable del Evento</Text>
+          <View style={styles.detailRow}>
+            <Ionicons name="person-outline" size={20} color={COLORS.primary} style={styles.detailIcon} />
+            <Text style={styles.detailText}>{event.responsable}</Text>
           </View>
         </View>
+      )}
 
+      {/* ACTIVIDADES PREVIAS */}
+      {event.idfase >= 2 && event.actividadesPrevias && event.actividadesPrevias.length > 0 && (
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Información General</Text>
-          <View style={styles.detailRow}><Ionicons name="calendar-outline" size={20} color={COLORS.primary} style={styles.detailIcon} /><Text style={styles.detailText}>Fecha: {event?.date}</Text></View>
-          <View style={styles.detailRow}><Ionicons name="time-outline" size={20} color={COLORS.primary} style={styles.detailIcon} /><Text style={styles.detailText}>Hora: {event?.time}</Text></View>
-          <View style={styles.detailRow}><Ionicons name="location-outline" size={20} color={COLORS.primary} style={styles.detailIcon} /><Text style={styles.detailText}>Ubicación: {event?.location}</Text></View>
-          {event?.responsable && <View style={styles.detailRow}><Ionicons name="person-outline" size={20} color={COLORS.primary} style={styles.detailIcon} /><Text style={styles.detailText}>Responsable: {event.responsable}</Text></View>}
+          <Text style={styles.sectionTitle}>Actividades Previas</Text>
+          {event.actividadesPrevias.map((act, index) => (
+            <View key={index} style={styles.activityItem}>
+              <View style={styles.activityHeader}>
+                <Ionicons name="list-circle-outline" size={20} color={COLORS.primary} />
+                <Text style={styles.activityTitle}>{act.nombre || `Actividad ${index + 1}`}</Text>
+              </View>
+              <View style={styles.activityDetails}>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="person-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Responsable: {act.responsable || 'No especificado'}</Text>
+                </View>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Inicio: {formatDate(act.fecha_inicio)}</Text>
+                </View>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Fin: {formatDate(act.fecha_fin)}</Text>
+                </View>
+              </View>
+            </View>
+          ))}
         </View>
+      )}
 
-        {event?.creador && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Propuesto por</Text>
-            <Text style={styles.creatorName}>{event.creador.nombre}</Text>
-            <Text style={styles.creatorRole}>Rol: {event.creador.role}</Text>
-            <Text style={styles.creatorEmail}>Email: {event.creador.email}</Text>
-          </View>
-        )}
-
-        {event?.Clasificacion && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Clasificación Estratégica</Text>
-            <Text style={styles.detailText}>• {event.Clasificacion.nombreClasificacion} - {event.Clasificacion.nombresubcategoria}</Text>
-          </View>
-        )}
-
-        {event?.tiposEvento && event.tiposEvento.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Tipos de Evento</Text>
-            {event.tiposEvento.map((tipo, index) => (
-              <View key={index} style={styles.listItem}>
-                <Ionicons name="pricetag-outline" size={16} color={COLORS.grayText} style={styles.listIcon} />
-                <Text style={styles.listText}>{tipo.nombretipo || `Tipo ID ${tipo.idtipoevento}`}</Text>
+      {/* ACTIVIDADES DURANTE */}
+      {event.idfase >= 2 && event.actividadesDurante && event.actividadesDurante.length > 0 && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Actividades Durante el Evento</Text>
+          {event.actividadesDurante.map((act, index) => (
+            <View key={index} style={styles.activityItem}>
+              <View style={styles.activityHeader}>
+                <Ionicons name="play-circle-outline" size={20} color={COLORS.success} />
+                <Text style={styles.activityTitle}>{act.nombre || `Actividad ${index + 1}`}</Text>
               </View>
-            ))}
-          </View>
-        )}
-
-        {event?.objetivosPDI && event.objetivosPDI.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Objetivos del PDI Institucional</Text>
-            {event.objetivosPDI.map((pdi, index) => (
-              <View key={index} style={styles.listItem}>
-                <Text style={[styles.listText, { fontWeight: 'bold', color: COLORS.primary, marginRight: 8 }]}>{index + 1}.</Text>
-                <Text style={styles.listText}>{pdi}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {event?.actividadesPrevias && event.actividadesPrevias.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Actividades Previas</Text>
-            {event.actividadesPrevias.map((act, index) => (
-              <View key={index} style={styles.activityItem}>
-                <View style={styles.activityHeader}>
-                  <Ionicons name="list-circle-outline" size={20} color={COLORS.primary} />
-                  <Text style={styles.activityTitle}>{act.nombre || `Actividad ${index + 1}`}</Text>
+              <View style={styles.activityDetails}>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="person-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Responsable: {act.responsable || 'No especificado'}</Text>
                 </View>
-                <View style={styles.activityDetails}>
-                  <View style={styles.activityDetailRow}><Ionicons name="person-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Responsable: {act.responsable || 'No especificado'}</Text></View>
-                  <View style={styles.activityDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Inicio: {formatDate(act.fecha_inicio)}</Text></View>
-                  <View style={styles.activityDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Fin: {formatDate(act.fecha_fin)}</Text></View>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Inicio: {formatDate(act.fecha_inicio)}</Text>
+                </View>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Fin: {formatDate(act.fecha_fin)}</Text>
                 </View>
               </View>
-            ))}
-          </View>
-        )}
+            </View>
+          ))}
+        </View>
+      )}
 
-        {event?.actividadesDurante && event.actividadesDurante.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Actividades Durante el Evento</Text>
-            {event.actividadesDurante.map((act, index) => (
-              <View key={index} style={styles.activityItem}>
-                <View style={styles.activityHeader}>
-                  <Ionicons name="play-circle-outline" size={20} color={COLORS.success} />
-                  <Text style={styles.activityTitle}>{act.nombre || `Actividad ${index + 1}`}</Text>
+      {/* ACTIVIDADES POST */}
+      {event.idfase >= 2 && event.actividadesPost && event.actividadesPost.length > 0 && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Actividades Después del Evento</Text>
+          {event.actividadesPost.map((act, index) => (
+            <View key={index} style={styles.activityItem}>
+              <View style={styles.activityHeader}>
+                <Ionicons name="checkmark-done-outline" size={20} color={COLORS.info} />
+                <Text style={styles.activityTitle}>{act.nombre || `Actividad ${index + 1}`}</Text>
+              </View>
+              <View style={styles.activityDetails}>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="person-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Responsable: {act.responsable || 'No especificado'}</Text>
                 </View>
-                <View style={styles.activityDetails}>
-                  <View style={styles.activityDetailRow}><Ionicons name="person-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Responsable: {act.responsable || 'No especificado'}</Text></View>
-                  <View style={styles.activityDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Inicio: {formatDate(act.fecha_inicio)}</Text></View>
-                  <View style={styles.activityDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Fin: {formatDate(act.fecha_fin)}</Text></View>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Inicio: {formatDate(act.fecha_inicio)}</Text>
+                </View>
+                <View style={styles.activityDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.activityDetailText}>Fin: {formatDate(act.fecha_fin)}</Text>
                 </View>
               </View>
-            ))}
-          </View>
-        )}
+            </View>
+          ))}
+        </View>
+      )}
 
-        {event?.actividadesPost && event.actividadesPost.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Actividades Después del Evento</Text>
-            {event.actividadesPost.map((act, index) => (
-              <View key={index} style={styles.activityItem}>
-                <View style={styles.activityHeader}>
-                  <Ionicons name="checkmark-done-outline" size={20} color={COLORS.info} />
-                  <Text style={styles.activityTitle}>{act.nombre || `Actividad ${index + 1}`}</Text>
-                </View>
-                <View style={styles.activityDetails}>
-                  <View style={styles.activityDetailRow}><Ionicons name="person-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Responsable: {act.responsable || 'No especificado'}</Text></View>
-                  <View style={styles.activityDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Inicio: {formatDate(act.fecha_inicio)}</Text></View>
-                  <View style={styles.activityDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.activityDetailText}>Fin: {formatDate(act.fecha_fin)}</Text></View>
-                </View>
+      {/* SERVICIOS CONTRATADOS */}
+      {event.serviciosContratados && event.serviciosContratados.length > 0 && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Servicios Contratados</Text>
+          {event.serviciosContratados.map((serv, index) => (
+            <View key={index} style={styles.serviceItem}>
+              <View style={styles.serviceHeader}>
+                <Ionicons name="build-outline" size={20} color={COLORS.purple} />
+                <Text style={styles.serviceTitle}>{serv.nombreservicio || `Servicio ${index + 1}`}</Text>
               </View>
-            ))}
-          </View>
-        )}
-
-        {event?.serviciosContratados && event.serviciosContratados.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Servicios Contratados</Text>
-            {event.serviciosContratados.map((serv, index) => (
-              <View key={index} style={styles.serviceItem}>
-                <View style={styles.serviceHeader}>
-                  <Ionicons name="build-outline" size={20} color={COLORS.purple} />
-                  <Text style={styles.serviceTitle}>{serv.nombreservicio || `Servicio ${index + 1}`}</Text>
+              <View style={styles.serviceDetails}>
+                {serv.caracteristicas && <View style={styles.serviceDetailRow}><Ionicons name="list-outline" size={16} color={COLORS.grayText} /><Text style={styles.serviceDetailText}>Características: {serv.caracteristicas}</Text></View>}
+                <View style={styles.serviceDetailRow}>
+                  <Ionicons name="calendar-outline" size={16} color={COLORS.grayText} />
+                  <Text style={styles.serviceDetailText}>Fecha Entrega: {formatDate(serv.fechadeentrega)}</Text>
                 </View>
-                <View style={styles.serviceDetails}>
-                  {serv.caracteristicas && <View style={styles.serviceDetailRow}><Ionicons name="list-outline" size={16} color={COLORS.grayText} /><Text style={styles.serviceDetailText}>Características: {serv.caracteristicas}</Text></View>}
-                  <View style={styles.serviceDetailRow}><Ionicons name="calendar-outline" size={16} color={COLORS.grayText} /><Text style={styles.serviceDetailText}>Fecha Entrega: {formatDate(serv.fechadeentrega)}</Text></View>
-                  {serv.observaciones && <View style={styles.serviceDetailRow}><Ionicons name="document-text-outline" size={16} color={COLORS.grayText} /><Text style={styles.serviceDetailText}>Obs: {serv.observaciones}</Text></View>}
-                </View>
+                {serv.observaciones && <View style={styles.serviceDetailRow}><Ionicons name="document-text-outline" size={16} color={COLORS.grayText} /><Text style={styles.serviceDetailText}>Obs: {serv.observaciones}</Text></View>}
               </View>
-            ))}
-          </View>
-        )}
+            </View>
+          ))}
+        </View>
+      )}
 
-        {event?.layout && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Layout del Evento</Text>
-            {event.layout.url_imagen ? (
-              <Image source={{ uri: `https://unibackend-production-8e63e137.up.railway.app/uploads/${event.layout.url_imagen}` }} style={styles.layoutImage} resizeMode="contain" />
-            ) : (
-              <View style={styles.layoutPlaceholder}>
-                <Ionicons name="image-outline" size={50} color={COLORS.grayText} />
-                <Text style={styles.layoutPlaceholderText}>{event.layout.nombre || `Layout ID: ${event.layout.idlayout}`}</Text>
+      {/* LAYOUT */}
+      {event.layout && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Layout del Evento</Text>
+          {event.layout.url_imagen ? (
+            <Image source={{ uri: `https://unibackend-production-8e63e137.up.railway.app/uploads/${event.layout.url_imagen}` }} style={styles.layoutImage} resizeMode="contain" />
+          ) : (
+            <View style={styles.layoutPlaceholder}>
+              <Ionicons name="image-outline" size={50} color={COLORS.grayText} />
+              <Text style={styles.layoutPlaceholderText}>{event.layout.nombre || `Layout ID: ${event.layout.idlayout}`}</Text>
+            </View>
+          )}
+          {event.layout.nombre && <Text style={styles.layoutName}>{event.layout.nombre}</Text>}
+        </View>
+      )}
+
+      {/* CREATOR */}
+      {event.creador && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Propuesto por</Text>
+          <Text style={styles.creatorName}>{event.creador.nombre}</Text>
+          <Text style={styles.creatorRole}>Rol: {event.creador.role}</Text>
+          <Text style={styles.creatorEmail}>Email: {event.creador.email}</Text>
+        </View>
+      )}
+
+      {/* CLASIFICACIÓN */}
+      {event.Clasificacion && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Clasificación Estratégica</Text>
+          <Text style={styles.detailText}>• {event.Clasificacion.nombreClasificacion} - {event.Clasificacion.nombresubcategoria}</Text>
+        </View>
+      )}
+
+      {/* TIPOS DE EVENTO */}
+      {event.tiposEvento && event.tiposEvento.length > 0 && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Tipos de Evento</Text>
+          {event.tiposEvento.map((tipo, index) => (
+            <View key={index} style={styles.listItem}>
+              <Ionicons name="pricetag-outline" size={16} color={COLORS.grayText} style={styles.listIcon} />
+              <Text style={styles.listText}>{tipo.nombretipo || `Tipo ID ${tipo.idtipoevento}`}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* SEGMENTOS OBJETIVO */}
+      {event.objetivosPDI && event.objetivosPDI.length > 0 && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Objetivos del PDI Institucional</Text>
+          {event.objetivosPDI.map((pdi, index) => (
+            <View key={index} style={styles.listItem}>
+              <Text style={[styles.listText, { fontWeight: 'bold', color: COLORS.primary, marginRight: 8 }]}>{index + 1}.</Text>
+              <Text style={styles.listText}>{pdi}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* RESULTADOS ESPERADOS */}
+      {event?.resultados && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>🎯 Resultados Esperados</Text>
+          {event.resultados.participacion_esperada && (
+            <View style={styles.listItem}><Ionicons name="people-circle-outline" size={16} color={COLORS.grayText} style={styles.listIcon} /><Text style={styles.listText}>Participación: {event.resultados.participacion_esperada}</Text></View>
+          )}
+          {event.resultados.satisfaccion_esperada && (
+            <View style={styles.listItem}>
+              <Ionicons name="happy-outline" size={16} color={COLORS.grayText} style={styles.listIcon} />
+              <Text style={styles.listText}>Satisfacción: {event.resultados.satisfaccion_esperada}</Text>
+            </View>
+          )}
+          {event.resultados.otros_resultados && (
+            <View style={styles.listItem}>
+              <Ionicons name="document-text-outline" size={16} color={COLORS.grayText} style={styles.listIcon} />
+              <Text style={styles.listText}>Otros: {event.resultados.otros_resultados}</Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* RECURSOS SOLICITADOS */}
+      {event?.recursos && event?.recursos.length > 0 && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Recursos Solicitados</Text>
+          {['tecnologico', 'mobiliario', 'vajilla'].map(tipo => {
+            const items = event.recursos.filter(r => r.recurso_tipo === tipo);
+            if (items.length === 0) return null;
+            const iconMap = { tecnologico: 'hardware-chip-outline', mobiliario: 'home-outline', vajilla: 'restaurant-outline' };
+            const labelMap = { tecnologico: 'Tecnológicos', mobiliario: 'Mobiliario', vajilla: 'Vajilla' };
+            return (
+              <View key={tipo} style={styles.resourceCategory}>
+                <Text style={styles.resourceCategoryTitle}>{labelMap[tipo]}</Text>
+                {items.map((r, i) => (
+                  <View key={i} style={styles.listItem}>
+                    <Ionicons name={iconMap[tipo]} size={16} color={COLORS.grayText} style={styles.listIcon} />
+                    <Text style={styles.listText}>{r.cantidad || 1} x {r.nombre_recurso}</Text>
+                  </View>
+                ))
               </View>
-            )}
-          </View>
-        )}
+            );
+          })}
+        </View>
+      )}
 
-        {event?.comite && event.comite.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Comité del Evento</Text>
-            {event.comite.map((miembro, index) => (
-              <View key={index} style={styles.committeeMember}>
-                <Text style={styles.committeeName}>{[miembro.nombre, miembro.apellidopat, miembro.apellidomat].filter(Boolean).join(' ') || 'Miembro sin nombre'}</Text>
-                <Text style={styles.committeeRole}>Rol: {miembro.role === 'academico' ? 'Académico' : miembro.role}</Text>
-                <Text style={styles.committeeEmail}>Email: {miembro.email}</Text>
+      {/* PRESUPUESTO */}
+      {event?.presupuesto && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Presupuesto del Evento</Text>
+
+          {event.egresos && event.egresos.length > 0 && (
+            <View style={styles.budgetSubsection}>
+              <View style={styles.budgetHeader}>
+                <Ionicons name="arrow-down-circle" size={20} color={COLORS.logout} />
+                <Text style={styles.budgetSubtitle}>Egresos</Text>
               </View>
-            ))}
-          </View>
-        )}
 
-        {event?.recursos && event.recursos.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Recursos Solicitados</Text>
-            {['tecnologico', 'mobiliario', 'vajilla'].map(tipo => {
-              const items = event.recursos.filter(r => r.recurso_tipo === tipo);
-              if (items.length === 0) return null;
-              const iconMap = { tecnologico: 'hardware-chip-outline', mobiliario: 'home-outline', vajilla: 'restaurant-outline' };
-              const labelMap = { tecnologico: 'Tecnológicos', mobiliario: 'Mobiliario', vajilla: 'Vajilla' };
-              return (
-                <View key={tipo} style={styles.resourceCategory}>
-                  <Text style={styles.resourceCategoryTitle}>{labelMap[tipo]}</Text>
-                  {items.map((r, i) => (
-                    <View key={i} style={styles.listItem}>
-                      <Ionicons name={iconMap[tipo]} size={16} color={COLORS.grayText} style={styles.listIcon} />
-                      <Text style={styles.listText}>{r.cantidad || 1} x {r.nombre_recurso}</Text>
-                    </View>
-                  ))}
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        {/* Presupuesto Esperado */}
-        {event?.presupuesto && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>💰 Presupuesto Esperado (Planificado)</Text>
-
-            {event.egresos && event.egresos.length > 0 && (
-              <View style={styles.budgetSubsection}>
-                <View style={styles.budgetHeader}><Ionicons name="arrow-down-circle" size={20} color={COLORS.logout} /><Text style={styles.budgetSubtitle}>Egresos Esperados</Text></View>
+              <View style={styles.budgetTableWrap}>
                 <View style={styles.budgetTableHeader}>
                   <Text style={[styles.budgetCell, styles.budgetCellDesc]}>Descripción</Text>
                   <Text style={[styles.budgetCell, styles.budgetCellNum]}>Cant.</Text>
                   <Text style={[styles.budgetCell, styles.budgetCellNum]}>Precio</Text>
                   <Text style={[styles.budgetCell, styles.budgetCellNum]}>Total</Text>
                 </View>
+
                 {event.egresos.map((egreso, index) => (
                   <View key={egreso.idegreso || index} style={styles.budgetTableRow}>
-                    <Text style={[styles.budgetCell, styles.budgetCellDesc]}>{egreso.descripcion}</Text>
+                    <Text style={[styles.budgetCell, styles.budgetCellDesc]} numberOfLines={3}>{egreso.descripcion}</Text>
                     <Text style={[styles.budgetCell, styles.budgetCellNum]}>{egreso.cantidad}</Text>
                     <Text style={[styles.budgetCell, styles.budgetCellNum]}>Bs {parseFloat(egreso.precio_unitario).toFixed(2)}</Text>
                     <Text style={[styles.budgetCell, styles.budgetCellNum, styles.budgetCellTotal]}>Bs {parseFloat(egreso.total).toFixed(2)}</Text>
                   </View>
                 ))}
+                </View>
+
                 <View style={styles.budgetTotalRow}>
-                  <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL EGRESOS ESPERADOS:</Text>
-                  <Text style={styles.budgetTotalValue}>Bs {(totalEgresosEsperado || 0).toFixed(2)}</Text>
+                  <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL EGRESOS:</Text>
+                  <Text style={styles.budgetTotalValue}>Bs {(event.presupuesto.total_egresos || 0).toFixed(2)}</Text>
                 </View>
               </View>
-            )}
+            </View>
+          )}
 
-            {event.ingresos && event.ingresos.length > 0 && (
-              <View style={styles.budgetSubsection}>
-                <View style={styles.budgetHeader}><Ionicons name="arrow-up-circle" size={20} color={COLORS.success} /><Text style={styles.budgetSubtitle}>Ingresos Esperados</Text></View>
+          {event.ingresos && event.ingresos.length > 0 && (
+            <View style={styles.budgetSubsection}>
+              <View style={styles.budgetHeader}>
+                <Ionicons name="arrow-up-circle" size={20} color={COLORS.success} />
+                <Text style={styles.budgetSubtitle}>Ingresos</Text>
+              </View>
+
+              <View style={styles.budgetTableWrap}>
                 <View style={styles.budgetTableHeader}>
                   <Text style={[styles.budgetCell, styles.budgetCellDesc]}>Descripción</Text>
                   <Text style={[styles.budgetCell, styles.budgetCellNum]}>Cant.</Text>
                   <Text style={[styles.budgetCell, styles.budgetCellNum]}>Precio</Text>
                   <Text style={[styles.budgetCell, styles.budgetCellNum]}>Total</Text>
                 </View>
+
                 {event.ingresos.map((ingreso, index) => (
                   <View key={ingreso.idingreso || index} style={styles.budgetTableRow}>
-                    <Text style={[styles.budgetCell, styles.budgetCellDesc]}>{ingreso.descripcion}</Text>
+                    <Text style={[styles.budgetCell, styles.budgetCellDesc]} numberOfLines={3}>{ingreso.descripcion}</Text>
                     <Text style={[styles.budgetCell, styles.budgetCellNum]}>{ingreso.cantidad}</Text>
                     <Text style={[styles.budgetCell, styles.budgetCellNum]}>Bs {parseFloat(ingreso.precio_unitario).toFixed(2)}</Text>
                     <Text style={[styles.budgetCell, styles.budgetCellNum, styles.budgetCellTotal]}>Bs {parseFloat(ingreso.total).toFixed(2)}</Text>
                   </View>
                 ))}
+                </View>
+
                 <View style={styles.budgetTotalRow}>
-                  <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL INGRESOS ESPERADOS:</Text>
-                  <Text style={[styles.budgetTotalValue, { color: COLORS.success }]}>Bs {(totalIngresosEsperado || 0).toFixed(2)}</Text>
+                  <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL INGRESOS:</Text>
+                  <Text style={[styles.budgetTotalValue, { color: COLORS.success }]}>Bs {(event.presupuesto.total_ingresos || 0).toFixed(2)}</Text>
                 </View>
               </View>
-            )}
-
-            <View style={styles.balanceFinal}>
-              <Text style={styles.balanceFinalLabel}>BALANCE ESPERADO:</Text>
-              <Text style={[styles.balanceFinalValue, { color: balanceEsperado >= 0 ? COLORS.success : COLORS.logout }]}>Bs {(balanceEsperado || 0).toFixed(2)}</Text>
             </View>
-          </View>
-        )}
-
-        {event?.resultados && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>🎯 Resultados Esperados</Text>
-            {event.resultados.participacion_esperada && (
-              <View style={styles.listItem}><Ionicons name="people-circle-outline" size={16} color={COLORS.grayText} style={styles.listIcon} /><Text style={styles.listText}>Participación: {event.resultados.participacion_esperada}</Text></View>
-            )}
-            {event.resultados.satisfaccion_esperada && (
-              <View style={styles.listItem}><Ionicons name="happy-outline" size={16} color={COLORS.grayText} style={styles.listIcon} /><Text style={styles.listText}>Satisfacción: {event.resultados.satisfaccion_esperada}</Text></View>
-            )}
-            {event.resultados.otros_resultados && (
-              <View style={styles.listItem}><Ionicons name="document-text-outline" size={16} color={COLORS.grayText} style={styles.listIcon} /><Text style={styles.listText}>Otros: {event.resultados.otros_resultados}</Text></View>
-            )}
-          </View>
-        )}
-
-        <View style={[styles.blockHeader, { backgroundColor: COLORS.accent }]}>
-          <Ionicons name="create" size={22} color={COLORS.white} />
-          <Text style={styles.blockHeaderText}>B. INFORME DE CIERRE (A completar)</Text>
-        </View>
-
-        {readOnly && (
-          <View style={[styles.sectionCard, { backgroundColor: informeFinalizado ? '#E8F5E9' : '#FFF3E0', flexDirection: 'row', alignItems: 'center' }]}>
-            <Ionicons
-              name={informeFinalizado ? 'checkmark-done-circle-outline' : 'lock-closed-outline'}
-              size={20}
-              color={informeFinalizado ? COLORS.success : COLORS.warning}
-            />
-            <Text style={{ marginLeft: 10, color: COLORS.darkText, flex: 1, fontSize: 14 }}>
-              {informeFinalizado
-                ? 'Este informe ya fue finalizado y no puede modificarse.'
-                : 'Solo el responsable del evento puede completar este informe.'}
-            </Text>
-          </View>
-        )}
-
-        {/* Participación / Satisfacción - COMPARACIÓN */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>1. Participación e Índice de Satisfacción</Text>
-
-          <View style={styles.compareBlock}>
-            <View style={styles.compareRow}>
-              <Ionicons name="people-outline" size={20} color={COLORS.info} />
-              <Text style={styles.compareLabel}>Participación</Text>
-            </View>
-            <View style={styles.compareValues}>
-              <View style={styles.compareBox}>
-                <Text style={styles.compareBoxLabel}>ESPERADO</Text>
-                <Text style={styles.compareBoxValue}>{event?.resultados?.participacion_esperada || '-'}</Text>
-              </View>
-              <Ionicons name="arrow-forward" size={20} color={COLORS.grayText} />
-              <View style={[styles.compareBox, { backgroundColor: '#E3F2FD' }]}>
-                <Text style={styles.compareBoxLabel}>REAL</Text>
-                <TextInput style={[styles.compareBoxInput, !readOnly && styles.editableInput]} editable={!readOnly} value={participacionReal} onChangeText={setParticipacionReal} placeholder="Ingrese el valor real" accessibilityLabel="Participación Efectiva" />
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.compareBlock}>
-            <View style={styles.compareRow}>
-              <Ionicons name="happy-outline" size={20} color={COLORS.info} />
-              <Text style={styles.compareLabel}>Índice de Satisfacción</Text>
-            </View>
-            <View style={styles.compareValues}>
-              <View style={styles.compareBox}>
-                <Text style={styles.compareBoxLabel}>ESPERADO</Text>
-                <Text style={styles.compareBoxValue}>{event?.resultados?.satisfaccion_esperada || '-'}</Text>
-              </View>
-              <Ionicons name="arrow-forward" size={20} color={COLORS.grayText} />
-              <View style={[styles.compareBox, { backgroundColor: '#E3F2FD' }]}>
-                <Text style={styles.compareBoxLabel}>REAL</Text>
-                <TextInput style={[styles.compareBoxInput, !readOnly && styles.editableInput]} editable={!readOnly} value={satisfaccionReal} onChangeText={setSatisfaccionReal} placeholder="Ingrese el valor real" accessibilityLabel="Índice de Satisfacción" />
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.compareBlock}>
-            <View style={styles.compareRow}>
-              <Ionicons name="document-text-outline" size={20} color={COLORS.info} />
-              <Text style={styles.compareLabel}>Otros Resultados</Text>
-            </View>
-            <View style={styles.compareValues}>
-              <View style={styles.compareBox}>
-                <Text style={styles.compareBoxLabel}>ESPERADO</Text>
-                <Text style={styles.compareBoxValue}>{event?.resultados?.otros_resultados || '-'}</Text>
-              </View>
-              <Ionicons name="arrow-forward" size={20} color={COLORS.grayText} />
-              <View style={[styles.compareBox, { backgroundColor: '#E3F2FD' }]}>
-                <Text style={styles.compareBoxLabel}>REAL</Text>
-                <TextInput style={[styles.compareBoxInput, styles.multilineCompare, !readOnly && styles.editableInput]} editable={!readOnly} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} placeholder="Ingrese los resultados reales" accessibilityLabel="Otros resultados" />
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Balance Económico Real - COMPARACIÓN */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>2. Balance Económico Real</Text>
-
-          <View style={styles.balanceComparison}>
-            <View style={styles.balanceCompareBox}>
-              <Text style={styles.balanceCompareLabel}>ESPERADO</Text>
-              <Text style={[styles.balanceCompareValue, { color: balanceEsperado >= 0 ? COLORS.success : COLORS.logout }]}>Bs {(balanceEsperado || 0).toFixed(2)}</Text>
-            </View>
-            <Ionicons name="arrow-forward" size={24} color={COLORS.primary} />
-            <View style={[styles.balanceCompareBox, { backgroundColor: '#E3F2FD' }]}>
-              <Text style={styles.balanceCompareLabel}>REAL</Text>
-              <Text style={[styles.balanceCompareValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text>
-            </View>
-          </View>
-
-          {/* Egresos Reales */}
-          <View style={styles.budgetSubsection}>
-            <View style={styles.budgetHeader}><Ionicons name="arrow-down-circle" size={20} color={COLORS.logout} /><Text style={styles.budgetSubtitle}>Egresos Reales</Text></View>
-            <View style={styles.budgetTableHeader}>
-              <Text style={[styles.budgetCell, styles.budgetCellDesc]}>Descripción</Text>
-              <Text style={[styles.budgetCell, styles.budgetCellNum]}>Cant.</Text>
-              <Text style={[styles.budgetCell, styles.budgetCellNum]}>Precio</Text>
-              <Text style={[styles.budgetCell, styles.budgetCellNum]}>Total</Text>
-              {!readOnly && <View style={{ width: 28 }} />}
-            </View>
-            {/* CORRECCIÓN 4: Blindar el .map */}
-            {Array.isArray(egresosReales) && egresosReales.map((row, index) => (
-              <View key={index} style={styles.budgetTableRow}>
-                {readOnly ? (
-                  <Text style={[styles.budgetCell, styles.budgetCellDesc]}>{row.descripcion || '-'}</Text>
-                ) : (
-                  <TextInput style={[styles.budgetCell, styles.budgetCellDesc, styles.inputCell, styles.inputCellDesc]} editable={!readOnly} placeholder="Descripción" accessibilityLabel="Descripción" value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, index, 'descripcion', v)} />
-                )}
-                {readOnly ? (
-                  <Text style={[styles.budgetCell, styles.budgetCellNum]}>{row.cantidad || '0'}</Text>
-                ) : (
-                  <TextInput style={[styles.budgetCell, styles.budgetCellNum, styles.inputCell, styles.inputCellNum]} keyboardType="numeric" editable={!readOnly} placeholder="0" accessibilityLabel="Cantidad" value={String(row.cantidad)} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, index, 'cantidad', v)} />
-                )}
-                {readOnly ? (
-                  <Text style={[styles.budgetCell, styles.budgetCellNum]}>Bs {parseFloat(row.precio_unitario || 0).toFixed(2)}</Text>
-                ) : (
-                  <TextInput style={[styles.budgetCell, styles.budgetCellNum, styles.inputCell, styles.inputCellNum]} keyboardType="numeric" editable={!readOnly} placeholder="0.00" accessibilityLabel="Precio Unitario" value={String(row.precio_unitario)} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, index, 'precio_unitario', v)} />
-                )}
-                <Text style={[styles.budgetCell, styles.budgetCellNum, styles.budgetCellTotal]}>Bs {(row.total || 0).toFixed(2)}</Text>
-                {!readOnly && <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, index)} style={{ width: 28, alignItems: 'center' }}><Ionicons name="trash-outline" size={18} color={COLORS.logout} /></TouchableOpacity>}
-              </View>
-            ))}
-            {!readOnly && <TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar egreso</Text></TouchableOpacity>}
-            <View style={styles.budgetTotalRow}>
-              <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL EGRESOS REALES:</Text>
-              <Text style={styles.budgetTotalValue}>Bs {(totalEgresosReal || 0).toFixed(2)}</Text>
-              {!readOnly && <View style={{ width: 28 }} />}
-            </View>
-          </View>
-
-          {/* Ingresos Reales */}
-          <View style={styles.budgetSubsection}>
-            <View style={styles.budgetHeader}><Ionicons name="arrow-up-circle" size={20} color={COLORS.success} /><Text style={styles.budgetSubtitle}>Ingresos Reales</Text></View>
-            <View style={styles.budgetTableHeader}>
-              <Text style={[styles.budgetCell, styles.budgetCellDesc]}>Descripción</Text>
-              <Text style={[styles.budgetCell, styles.budgetCellNum]}>Cant.</Text>
-              <Text style={[styles.budgetCell, styles.budgetCellNum]}>Precio</Text>
-              <Text style={[styles.budgetCell, styles.budgetCellNum]}>Total</Text>
-              {!readOnly && <View style={{ width: 28 }} />}
-            </View>
-            {/* CORRECCIÓN 5: Blindar el .map */}
-            {Array.isArray(ingresosReales) && ingresosReales.map((row, index) => (
-              <View key={index} style={styles.budgetTableRow}>
-                {readOnly ? (
-                  <Text style={[styles.budgetCell, styles.budgetCellDesc]}>{row.descripcion || '-'}</Text>
-                ) : (
-                  <TextInput style={[styles.budgetCell, styles.budgetCellDesc, styles.inputCell, styles.inputCellDesc]} editable={!readOnly} placeholder="Descripción" accessibilityLabel="Descripción" value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, index, 'descripcion', v)} />
-                )}
-                {readOnly ? (
-                  <Text style={[styles.budgetCell, styles.budgetCellNum]}>{row.cantidad || '0'}</Text>
-                ) : (
-                  <TextInput style={[styles.budgetCell, styles.budgetCellNum, styles.inputCell, styles.inputCellNum]} keyboardType="numeric" editable={!readOnly} placeholder="0" accessibilityLabel="Cantidad" value={String(row.cantidad)} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, index, 'cantidad', v)} />
-                )}
-                {readOnly ? (
-                  <Text style={[styles.budgetCell, styles.budgetCellNum]}>Bs {parseFloat(row.precio_unitario || 0).toFixed(2)}</Text>
-                ) : (
-                  <TextInput style={[styles.budgetCell, styles.budgetCellNum, styles.inputCell, styles.inputCellNum]} keyboardType="numeric" editable={!readOnly} placeholder="0.00" accessibilityLabel="Precio Unitario" value={String(row.precio_unitario)} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, index, 'precio_unitario', v)} />
-                )}
-                <Text style={[styles.budgetCell, styles.budgetCellNum, styles.budgetCellTotal]}>Bs {(row.total || 0).toFixed(2)}</Text>
-                {!readOnly && <TouchableOpacity onPress={() => removeRow(setIngresosReales, ingresosReales, index)} style={{ width: 28, alignItems: 'center' }}><Ionicons name="trash-outline" size={18} color={COLORS.logout} /></TouchableOpacity>}
-              </View>
-            ))}
-            {!readOnly && <TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar ingreso</Text></TouchableOpacity>}
-            <View style={styles.budgetTotalRow}>
-              <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL INGRESOS REALES:</Text>
-              <Text style={[styles.budgetTotalValue, { color: COLORS.success }]}>Bs {(totalIngresosReal || 0).toFixed(2)}</Text>
-              {!readOnly && <View style={{ width: 28 }} />}
-            </View>
-          </View>
+          )}
 
           <View style={styles.balanceFinal}>
-            <Text style={styles.balanceFinalLabel}>BALANCE REAL FINAL:</Text>
-            <Text style={[styles.balanceFinalValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text>
+            <Text style={styles.balanceFinalLabel}>BALANCE ECONÓMICO:</Text>
+            <Text style={[
+              styles.balanceFinalValue,
+              { color: (event.presupuesto.balance || 0) >= 0 ? COLORS.success : COLORS.logout }
+            ]}>Bs {(event.presupuesto.balance || 0).toFixed(2)}</Text>
           </View>
         </View>
+      )}
 
-        {/* Nota de Prensa */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>3. Información para la Nota de Prensa</Text>
-          <View style={styles.detailRow}>
-            <Ionicons name="newspaper-outline" size={20} color={COLORS.primary} style={styles.detailIcon} />
-            {readOnly ? (
-              <Text style={[styles.textInput, { flex: 1, minHeight: 90, textAlignVertical: 'top', marginBottom: 0, backgroundColor: 'transparent', borderWidth: 0, color: COLORS.darkText }]}>
-                {infoPrensa || 'Sin información'}
-              </Text>
-            ) : (
-              <TextInput 
-                style={[styles.textInput, { flex: 1, minHeight: 90, textAlignVertical: 'top', marginBottom: 0 }]} 
-                editable={!readOnly} 
-                multiline 
-                numberOfLines={4} 
-                value={infoPrensa} 
-                onChangeText={setInfoPrensa} 
-                placeholder="¿Qué se hizo, quiénes, por qué/para qué, cuándo, dónde?" 
-                accessibilityLabel="Información de prensa"
-              />
-            )}
-          </View>
-        </View>
-
-        {/* Análisis de Desviaciones */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>4. Análisis de Desviaciones Críticas/Significativas</Text>
-          <View style={styles.detailRow}>
-            <Ionicons name="git-compare-outline" size={20} color={COLORS.primary} style={styles.detailIcon} />
-            {readOnly ? (
-              <Text style={[styles.textInput, { flex: 1, minHeight: 90, textAlignVertical: 'top', marginBottom: 0, backgroundColor: 'transparent', borderWidth: 0, color: COLORS.darkText }]}>
-                {analisisDesviaciones || 'Sin análisis'}
-              </Text>
-            ) : (
-              <TextInput 
-                style={[styles.textInput, { flex: 1, minHeight: 90, textAlignVertical: 'top', marginBottom: 0 }]} 
-                editable={!readOnly} 
-                multiline 
-                numberOfLines={4} 
-                value={analisisDesviaciones} 
-                onChangeText={setAnalisisDesviaciones} 
-                placeholder="Análisis de causas de las desviaciones detectadas" 
-                accessibilityLabel="Análisis de Desviaciones"
-              />
-            )}
-          </View>
-        </View>
-
-        {/* Lecciones Aprendidas */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>5. Lecciones Aprendidas</Text>
-          <View style={styles.detailRow}>
-            <Ionicons name="bulb-outline" size={20} color={COLORS.primary} style={styles.detailIcon} />
-            {readOnly ? (
-              <Text style={[styles.textInput, { flex: 1, minHeight: 90, textAlignVertical: 'top', marginBottom: 0, backgroundColor: 'transparent', borderWidth: 0, color: COLORS.darkText }]}>
-                {leccionesAprendidas || 'Sin lecciones registradas'}
-              </Text>
-            ) : (
-              <TextInput 
-                style={[styles.textInput, { flex: 1, minHeight: 90, textAlignVertical: 'top', marginBottom: 0 }]} 
-                editable={!readOnly} 
-                multiline 
-                numberOfLines={4} 
-                value={leccionesAprendidas} 
-                onChangeText={setLeccionesAprendidas} 
-                placeholder="Lecciones aprendidas del evento" 
-                accessibilityLabel="Lecciones Aprendidas"
-              />
-            )}
-          </View>
-        </View>
-
-        {/* Botones de acción */}
-        {!readOnly && (
-          <View style={styles.actionButtonsContainer}>
-            <TouchableOpacity style={styles.draftButton} disabled={saving} onPress={() => handleGuardar('borrador')}>
-              {saving ? <ActivityIndicator color={COLORS.primary} /> : <Text style={styles.draftButtonText}>Guardar borrador</Text>}
+      {/* BARRA DE ACCIONES FIJA */}
+      {hasActions && (
+        <View style={styles.actionBar}>
+          {canPrint && (
+            <TouchableOpacity style={styles.actionButton} onPress={generarPDF} accessibilityRole="button" accessibilityLabel="Ver PDF e Imprimir">
+              <Ionicons name="print-outline" size={20} color={COLORS.white} />
+              <Text style={styles.actionButtonText}>Ver PDF e Imprimir</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.finalButton} disabled={saving} onPress={handleFinalizarInforme}>
-              {saving ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.finalButtonText}>Finalizar informe</Text>}
+          )}
+          {canFinalize && (
+            <TouchableOpacity style={styles.actionButton} onPress={handleFinalizarInforme} accessibilityRole="button" accessibilityLabel="Finalizar informe">
+              <Ionicons name="checkmark-done-outline" size={20} color={COLORS.success} />
+              <Text style={styles.actionButtonText}>Finalizar</Text>
             </TouchableOpacity>
-          </View>
-        )}
-
-        <TouchableOpacity style={styles.pdfButton} onPress={generarPDF}>
-          <Ionicons name="print-outline" size={20} color={COLORS.white} />
-          <Text style={styles.pdfButtonText}>Generar PDF</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.inscritosButton} onPress={verInscritos}>
-          <Ionicons name="people-outline" size={20} color={COLORS.white} />
-          <Text style={styles.inscritosButtonText}>Ver estudiantes inscritos</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.scanButton}
-          onPress={() => router.push(`/admin/EscanearAsistencia?eventId=${eventId}`)}
-        >
-          <Ionicons name="qr-code-outline" size={20} color={COLORS.white} />
-          <Text style={styles.inscritosButtonText}>Escanear asistencia (QR)</Text>
-        </TouchableOpacity>
-      </ScrollView>
-      
-      <Modal visible={showInscritos} animationType="slide" onRequestClose={() => setShowInscritos(false)} accessibilityViewIsModal={true}>
-        <View style={{ flex: 1, backgroundColor: COLORS.background }}>
-          <View style={styles.header}>
-            <View style={styles.headerBar}>
-              <TouchableOpacity onPress={() => setShowInscritos(false)} style={styles.headerIconBtn} accessibilityLabel="Cerrar" accessibilityRole="button">
-                <Ionicons name="close" size={24} color={COLORS.white} />
-              </TouchableOpacity>
-              <View style={styles.headerTitles}>
-                <Text style={styles.headerTitle}>Estudiantes Inscritos</Text>
-                <Text style={styles.headerSubtitle} numberOfLines={1}>{event?.title}</Text>
-              </View>
-              <TouchableOpacity onPress={generarPDFRegistro} style={styles.headerIconBtn} accessibilityLabel="Imprimir" accessibilityRole="button">
-                <Ionicons name="print-outline" size={22} color={COLORS.white} />
-              </TouchableOpacity>
-            </View>
-          </View>
-          {loadingInscritos ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 30 }} />
-          ) : (
-            <FlatList
-              data={inscritos}
-              keyExtractor={(item) => String(item.idestudiante)}
-              contentContainerStyle={{ padding: 16 }}
-              initialNumToRender={8}
-              maxToRenderPerBatch={8}
-              windowSize={5}
-              removeClippedSubviews={Platform.OS === 'android'}
-              ListEmptyComponent={<Text style={{ textAlign: 'center', color: COLORS.grayText, marginTop: 30 }}>Aún no hay estudiantes inscritos.</Text>}
-              ListHeaderComponent={
-                <View style={styles.eventInfoCard}>
-                  <Text style={styles.eventInfoTitle}>{event?.title}</Text>
-                  <View style={styles.badgesRow}>
-                    <View style={[styles.phaseBadge, { backgroundColor: COLORS.info }]}>
-                      <Ionicons name="flag-outline" size={14} color={COLORS.white} />
-                      <Text style={styles.phaseBadgeText}>Fase {getFaseResuelta(event).number}: {getFaseResuelta(event).label}</Text>
-                    </View>
-                    <View style={[styles.phaseBadge, { backgroundColor: event?.status === 'aprobado' ? COLORS.success : COLORS.warning }]}>
-                      <Ionicons name={event?.status === 'aprobado' ? 'checkmark-circle' : 'time-outline'} size={14} color={COLORS.white} />
-                      <Text style={styles.phaseBadgeText}>{event?.status}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.eventInfoDivider} />
-
-                  <View style={styles.detailRow}>
-                    <Ionicons name="calendar-outline" size={18} color={COLORS.primary} style={styles.detailIcon} />
-                    <Text style={styles.eventInfoText}>{event?.date}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Ionicons name="time-outline" size={18} color={COLORS.primary} style={styles.detailIcon} />
-                    <Text style={styles.eventInfoText}>{event?.time}</Text>
-                  </View>
-                  <View style={[styles.detailRow, { marginBottom: 0 }]}>
-                    <Ionicons name="location-outline" size={18} color={COLORS.primary} style={styles.detailIcon} />
-                    <Text style={styles.eventInfoText}>{event?.location}</Text>
-                  </View>
-
-                  <View style={styles.inscritosCardFooter}>
-                    <View style={styles.inscritosCountPill}>
-                      <Ionicons name="people" size={14} color={COLORS.primary} />
-                      <Text style={styles.inscritosCountText}>{inscritos.length} estudiante{inscritos.length !== 1 ? 's' : ''} inscrito{inscritos.length !== 1 ? 's' : ''}</Text>
-                    </View>
-                    <TouchableOpacity style={styles.pdfRegistroButton} onPress={generarPDFRegistro}>
-                      <Ionicons name="print-outline" size={14} color={COLORS.white} />
-                      <Text style={styles.pdfRegistroButtonText}>Generar registro PDF</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              }
-              renderItem={({ item }) => (
-                <View style={styles.committeeMember}>
-                  <Text style={styles.committeeName}>{item.nombre}</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
-                    <Text style={styles.committeeRole}>Código: {item.codigoestudiante || '-'}</Text>
-                    <Text style={styles.committeeRole}>Carrera: {item.carrera || '-'}</Text>
-                    <Text style={styles.committeeRole}>Semestre: {item.semestre || '-'}</Text>
-                  </View>
-                  <Text style={styles.committeeEmail}>{item.email}</Text>
-                  <Text style={styles.committeeRole}>Teléfono: {item.telefono || '-'}</Text>
-                  <Text style={styles.creatorRole}>Inscrito: {formatDate(item.fecha_inscripcion)}</Text>
-                </View>
-              )}
-            />
+          )}
+          {canBack && (
+            <TouchableOpacity style={styles.actionButton} onPress={() => router.push(`/admin/EventosCompletados`)} accessibilityRole="button" accessibilityLabel="Volver a eventos">
+              <Ionicons name="arrow-left-circle-outline" size={20} color={COLORS.grayText} />
+              <Text style={styles.actionButtonText}>Volver</Text>
+            </TouchableOpacity>
           )}
         </View>
-      </Modal>
+      )}
     </View>
   );
-};
-
-InformeEventoScreen.options = { headerShown: false };
-
-const styles = StyleSheet.create({
+  };
+  
+  InformeEventoScreen.options = { headerShown: false };
+  
+  const styles = StyleSheet.create({
   screenContainer: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1 },
   contentContainer: { padding: 20, paddingBottom: 48 },
@@ -1476,7 +1294,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
   },
-  inscritosCountText: { fontSize: 12, fontWeight: '600', color: COLORS.primary },
+  inscritoCountText: { fontSize: 12, fontWeight: '600', color: COLORS.primary },
   pdfRegistroButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1487,6 +1305,84 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   pdfRegistroButtonText: { fontSize: 12, fontWeight: '600', color: COLORS.white },
-});
+
+  // Nuevos estilos para parecer EventoDetalleImp
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+  },
+  statusPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F6F7F9',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    maxWidth: '48%',
+    flexGrow: 1,
+  },
+  metaChipText: {
+    fontSize: 13,
+    color: COLORS.darkText,
+    flexShrink: 1,
+  },
+  timelineWrap: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  timelineStep: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  timelineTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    marginBottom: 6,
+  },
+  timelineLine: {
+    flex: 1,
+    height: 3,
+    backgroundColor: '#E2E8F0',
+  },
+  timelineLineActive: {
+    backgroundColor: COLORS.primary,
+  },
+  timelineLineHidden: {
+    backgroundColor: 'transparent',
+  },
+  timelineDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+  },
+  timelineDotIdle: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 2,
+    borderColor: '#CBD5E1',
+  },
+  timelineLabel: {
+    fontSize: 9,
+    color: COLORS.grayText,
+    textAlign: 'center',
+    lineHeight: 12,
+    paddingHorizontal: 2,
+  },
+}
 
 export default InformeEventoScreen;
