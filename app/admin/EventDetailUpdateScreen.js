@@ -700,7 +700,26 @@ const EventDetailScreen = () => {
     const htmlContent = buildEventHtml();
     if (Platform.OS === 'web') {
       const printWindow = window.open('', '_blank');
-      printWindow.document.write(`${htmlContent}<script>setTimeout(() => { window.print(); window.close(); }, 500);</script>`);
+      if (!printWindow) {
+        Alert.alert('Error', 'Permite ventanas emergentes para ver el PDF.');
+        return;
+      }
+      const toolbar = `
+        <style>
+          .pdf-toolbar{position:fixed;top:12px;right:12px;z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid #E6E9EF;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.14);font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#475569}
+          .pdf-toolbar button{padding:7px 13px;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700}
+          .pdf-toolbar .print{background:#C44200;color:#fff}
+          .pdf-toolbar .close{background:#F1F5F9;color:#334155}
+          @media print{.pdf-toolbar{display:none!important}}
+        </style>
+        <div class="pdf-toolbar">
+          <span>Vista previa del PDF</span>
+          <button class="print" onclick="window.print()">Imprimir PDF</button>
+          <button class="close" onclick="window.close()">Cerrar</button>
+        </div>
+        <script>window.focus();</script>`;
+      printWindow.document.title = 'Vista previa PDF - Evento';
+      printWindow.document.write(htmlContent.replace('</body>', `${toolbar}</body>`));
       printWindow.document.close();
       return;
     }
@@ -1067,7 +1086,7 @@ const EventDetailScreen = () => {
           {event.status === 'aprobado' && (
             <TouchableOpacity style={styles.nextStepButton} onPress={generateEventPDF}>
               <Ionicons name="print-outline" size={20} color={COLORS.white} />
-              <Text style={styles.nextStepButtonText}>Imprimir Evento</Text>
+              <Text style={styles.nextStepButtonText}>Ver PDF e Imprimir</Text>
             </TouchableOpacity>
           )}
           {user?.role !== 'admin' && event.status === 'aprobado' && event.idfase === 1 && (
