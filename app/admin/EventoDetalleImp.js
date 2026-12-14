@@ -734,9 +734,10 @@ const EventDetailScreen = () => {
   const currentPhase = phaseInfo.number;
 
   const canPrint = event.status === 'aprobado';
+  const canProgram = user?.role !== 'admin' && event.status === 'aprobado' && event.idfase === 1;
   const canApprove = user?.role === 'admin' && event.status === 'pendiente';
   const canEdit = event.status === 'pendiente' && user?.role !== 'admin';
-  const hasActions = canPrint || canApprove || canEdit;
+  const hasActions = canPrint || canProgram || canApprove || canEdit;
 
   return (
     <View style={styles.screenContainer}>
@@ -1261,6 +1262,18 @@ const EventDetailScreen = () => {
             >
               <Ionicons name="print-outline" size={20} color={COLORS.white} />
               <Text style={styles.actionButtonText}>Imprimir Evento</Text>
+            </TouchableOpacity>
+          )}
+
+          {canProgram && (
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: COLORS.secondary }]}
+              onPress={() => router.push(`/admin/ProgramacionEvento?idevento=${event.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel="Ir a programación del evento"
+            >
+              <Ionicons name="calendar-outline" size={20} color={COLORS.white} />
+              <Text style={styles.actionButtonText}>Ir a Programación del Evento</Text>
             </TouchableOpacity>
           )}
 
