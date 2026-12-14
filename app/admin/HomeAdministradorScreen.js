@@ -22,10 +22,9 @@ const BOT_USERNAME = 'EventUniBot';
 
 const getTokenAsync = async () => {
   if (Platform.OS === 'web') {
-    try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; }
-  } else {
-    try { return await SecureStore.getItemAsync(TOKEN_KEY); } catch { return null; }
+    try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY); } catch { return null; }
   }
+  try { return await SecureStore.getItemAsync(TOKEN_KEY); } catch { return null; }
 };
 
 const deleteTokenAsync = async () => {
@@ -632,9 +631,7 @@ const ChatEmbed = ({ userId, userRole, userName, onRoomChange }) => {
   useEffect(() => {
     const cargarEventos = async () => {
       try {
-        const token = Platform.OS === 'web'
-          ? sessionStorage.getItem('adminAuthToken')
-          : await SecureStore.getItemAsync('adminAuthToken');
+        const token = await getTokenAsync();
 
         const res = await fetch(`${API_BASE_URL}/eventos`, {
           headers: { Authorization: `Bearer ${token}` }

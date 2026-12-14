@@ -24,7 +24,9 @@ const ROL_COLORS = {
 };
 
 const getToken = async () => {
-  if (Platform.OS === 'web') return sessionStorage.getItem(TOKEN_KEY);
+  if (Platform.OS === 'web') {
+    try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY); } catch { return null; }
+  }
   return await SecureStore.getItemAsync(TOKEN_KEY);
 };
 

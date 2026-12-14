@@ -8,7 +8,7 @@ const TOKEN_KEY    = 'adminAuthToken';
 
 const getToken = async () => {
   if (Platform.OS === 'web') {
-    try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+    try { return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY); } catch { return null; }
   }
   return await SecureStore.getItemAsync(TOKEN_KEY);
 };
