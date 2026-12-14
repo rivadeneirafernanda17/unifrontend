@@ -38,7 +38,7 @@ const COLORS = {
   primary: '#C44200',
   background: '#F6F7F9',
   surface: '#ffffff',
-  success: '#27ae60',
+  success: '#C44200',
   warning: '#f39c12',
   info: '#3498db',
   purple: '#9b59b6',
@@ -498,7 +498,26 @@ const InformeEventoScreen = () => {
     const html = buildInformeHtml();
     if (Platform.OS === 'web') {
       const printWindow = window.open('', '_blank');
-      printWindow.document.write(`${html}<script>setTimeout(() => { window.print(); window.close(); }, 500);</script>`);
+      if (!printWindow) {
+        Alert.alert('Error', 'Permite ventanas emergentes para ver el PDF.');
+        return;
+      }
+      const toolbar = `
+        <style>
+          .pdf-toolbar{position:fixed;top:12px;right:12px;z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid #E6E9EF;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.14);font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#475569}
+          .pdf-toolbar button{padding:7px 13px;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700}
+          .pdf-toolbar .print{background:#C44200;color:#fff}
+          .pdf-toolbar .close{background:#F1F5F9;color:#334155}
+          @media print{.pdf-toolbar{display:none!important}}
+        </style>
+        <div class="pdf-toolbar">
+          <span>Vista previa del PDF</span>
+          <button class="print" onclick="window.print()">Imprimir PDF</button>
+          <button class="close" onclick="window.close()">Cerrar</button>
+        </div>
+        <script>window.focus();</script>`;
+      printWindow.document.title = 'Vista previa PDF - Informe';
+      printWindow.document.write(html.replace('</body>', `${toolbar}</body>`));
       printWindow.document.close();
       return;
     }
@@ -641,7 +660,7 @@ const InformeEventoScreen = () => {
             <Text style={styles.headerTitle}>Informe del Evento</Text>
             <Text style={styles.headerSubtitle} numberOfLines={1}>{event?.title}</Text>
           </View>
-          <TouchableOpacity onPress={generarPDF} style={styles.headerIconBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Imprimir" accessibilityRole="button">
+          <TouchableOpacity onPress={generarPDF} style={styles.headerIconBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Ver PDF e Imprimir" accessibilityRole="button">
             <Ionicons name="print-outline" size={22} color={COLORS.white} />
           </TouchableOpacity>
         </View>

@@ -89,7 +89,7 @@ const COLORS = {
   primary: '#C44200',
   background: '#F6F7F9',
   surface: '#ffffff',
-  success: '#27ae60',
+  success: '#C44200',
   warning: '#f39c12',
   info: '#3498db',
   purple: '#9b59b6',
@@ -133,11 +133,23 @@ const formatTime = (timeString) => {
 
 const STATUS_CONFIG = {
   pendiente: { label: 'Pendiente', fg: '#B45309', bg: '#FEF3C7', icon: 'time-outline' },
-  aprobado: { label: 'Aprobado', fg: '#15803D', bg: '#DCFCE7', icon: 'checkmark-circle-outline' },
+  aprobado: { label: 'Aprobado', fg: '#C44200', bg: '#FFF0E6', icon: 'checkmark-circle-outline' },
   rechazado: { label: 'Rechazado', fg: '#B91C1C', bg: '#FEE2E2', icon: 'close-circle-outline' },
   cancelado: { label: 'Cancelado', fg: '#0F172A', bg: '#D1D5DB', icon: 'ban-outline' },
   vencido: { label: 'Vencido', fg: '#C2410C', bg: '#FFF0E6', icon: 'alert-circle-outline' },
   completado: { label: 'Completado', fg: '#1D4ED8', bg: '#DBEAFE', icon: 'flag-outline' },
+};
+
+const STATUS_LABELS = {
+  pendiente: 'Pendiente',
+  proyectado: 'Proyectado',
+  aprobado: 'Aprobado',
+  programado: 'Programado',
+  rechazado: 'Rechazado',
+  cancelado: 'Cancelado',
+  vencido: 'Vencido',
+  completado: 'Completado',
+  finalizado: 'Finalizado',
 };
 
 const PHASES = [
@@ -440,82 +452,176 @@ const EventDetailScreen = () => {
   };
 
   const buildEventHtml = () => {
+    const esc = (value) => String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
     const actividadesHtml = (titulo, lista) => {
-      if (!lista || lista.length === 0) return '';
+      if (!Array.isArray(lista) || lista.length === 0) return '';
       return `
         <div class="section">
-          <div class="section-title">${titulo}</div>
-          <ul>
-            ${lista.map(a => `
-              <li>
-                <strong>${a.nombre || 'Actividad'}</strong><br/>
-                Responsable: ${a.responsable || 'No especificado'}<br/>
-                Inicio: ${formatDate(a.fecha_inicio)} — Fin: ${formatDate(a.fecha_fin)}
-              </li>
+          <div class="section-title">${esc(titulo)}</div>
+          <table class="main-table">
+            ${lista.map((a) => `
+              <tr>
+                <td class="t-label">${esc(a.nombreActividad || a.nombre || 'Actividad')}</td>
+                <td>
+                  <strong>Responsable:</strong> ${esc(a.responsable || 'No especificado')}<br/>
+                  <strong>Inicio:</strong> ${esc(formatDate(a.fechaInicio || a.fecha_inicio))}
+                  &nbsp;·&nbsp; <strong>Fin:</strong> ${esc(formatDate(a.fechaFin || a.fecha_fin))}
+                </td>
+              </tr>
             `).join('')}
-          </ul>
+          </table>
         </div>`;
     };
 
-    const serviciosHtml = event.serviciosContratados?.length > 0 ? `
+    const serviciosHtml = Array.isArray(event.serviciosContratados) && event.serviciosContratados.length > 0 ? `
       <div class="section">
         <div class="section-title">Servicios Contratados</div>
-        <ul>
-          ${event.serviciosContratados.map(s => `
-            <li>
-              <strong>${s.nombreservicio || 'Servicio'}</strong><br/>
-              ${s.caracteristicas ? `Características: ${s.caracteristicas}<br/>` : ''}
-              Fecha Entrega: ${formatDate(s.fechadeentrega)}
-              ${s.observaciones ? `<br/>Obs: ${s.observaciones}` : ''}
-            </li>
+        <table class="main-table">
+          ${event.serviciosContratados.map((s) => `
+            <tr>
+              <td class="t-label">${esc(s.nombreServicio || 'Servicio')}</td>
+              <td>
+                ${s.caracteristica ? `<strong>Características:</strong> ${esc(s.caracteristica)}<br/>` : ''}
+                <strong>Fecha entrega:</strong> ${esc(formatDate(s.fechaInicio))}
+                ${s.observaciones ? `<br/><strong>Obs:</strong> ${esc(s.observaciones)}` : ''}
+              </td>
+            </tr>
           `).join('')}
-        </ul>
+        </table>
       </div>` : '';
 
     const layoutImgUri = getLayoutImageUri(event.layout);
     const layoutHtml = event.layout ? `
       <div class="section">
         <div class="section-title">Layout del Evento</div>
-        ${layoutImgUri ? `
-          <img src="${layoutImgUri}" style="width:100%; max-width:500px; border-radius:8px; margin-bottom:0.3cm;" />
-        ` : ''}
-        <div>${event.layout.nombre || `Layout ID: ${event.layout.idlayout}`}</div>
+        ${layoutImgUri ? `<img src="${esc(layoutImgUri)}" style="width:100%;max-width:520px;border-radius:8px;margin-bottom:8px;" />` : ''}
+        <div>${esc(event.layout.nombre || `Layout ID: ${event.layout.idlayout}`)}</div>
       </div>` : '';
 
-    const segmentosHtml = (() => {
-      if (!event.objetivos || !event.objetivos.some(o => o.segmentos?.length > 0)) return '';
-      const allSegments = event.objetivos
-        .filter(o => Array.isArray(o.segmentos))
-        .flatMap(o => o.segmentos);
-      const uniqueMap = new Map();
-      allSegments.forEach(seg => {
-        const key = seg.idsegmento || seg.nombre_segmento || JSON.stringify(seg);
-        if (!uniqueMap.has(key)) uniqueMap.set(key, seg);
-      });
-      const unique = Array.from(uniqueMap.values());
-      return `
-        <div class="section">
-          <div class="section-title">Segmentos Objetivo</div>
-          ${unique.map(seg => `
-            <div><strong>${seg.nombre_segmento || 'Segmento'}</strong>: ${seg.texto_personalizado || ''}</div>
+    const allSegments = [
+      ...(Array.isArray(event.segmentos) ? event.segmentos : []),
+      ...(Array.isArray(event.objetivos) ? event.objetivos : [])
+        .filter((o) => o && Array.isArray(o.segmentos))
+        .flatMap((o) => o.segmentos),
+    ];
+    const segMap = new Map();
+    allSegments.forEach((seg, index) => {
+      const key = seg?.idsegmento || seg?.nombre_segmento || `seg-${index}`;
+      if (!segMap.has(key)) segMap.set(key, seg);
+    });
+    const segmentosHtml = segMap.size > 0 ? `
+      <div class="section">
+        <div class="section-title">Segmentos Objetivo</div>
+        <table class="main-table">
+          ${Array.from(segMap.values()).map((seg, index) => `
+            <tr>
+              <td class="t-label">${index + 1}</td>
+              <td><strong>${esc(seg?.nombre_segmento || `Segmento ${index + 1}`)}</strong>${seg?.texto_personalizado ? ` · ${esc(seg.texto_personalizado)}` : ''}</td>
+            </tr>
           `).join('')}
-        </div>`;
-    })();
+        </table>
+      </div>` : '';
 
-    const estadoLabel = (STATUS_CONFIG[String(event.status || '').toLowerCase()] || {}).label || event.status;
+    const objetivoTexto = (o) => {
+      if (typeof o === 'string') return o;
+      const base = o?.nombre_objetivo || o?.nombreobjetivo || o?.descripcion || o?.nombre || o?.objetivo || 'Objetivo';
+      return o?.texto_personalizado && o.texto_personalizado !== base
+        ? `${base} · ${o.texto_personalizado}`
+        : base;
+    };
+    const objetivosUnicos = Array.from(new Set(
+      (Array.isArray(event.objetivos) ? event.objetivos : []).map(objetivoTexto)
+    ));
+    const objetivosHtml = objetivosUnicos.length > 0 ? `
+      <div class="section">
+        <div class="section-title">Objetivos del Evento</div>
+        <ul>${objetivosUnicos.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>
+      </div>` : '';
+
+    const pdiList = (event.objetivosPDI || []).map((pdi) => typeof pdi === 'string'
+      ? pdi
+      : (pdi?.nombre || pdi?.nombreobjetivo || 'Objetivo PDI'));
+    const pdiHtml = pdiList.length > 0 ? `
+      <div class="section">
+        <div class="section-title">Objetivos del PDI Institucional</div>
+        <ul>${pdiList.map((p, i) => `<li>${i + 1}. ${esc(p)}</li>`).join('')}</ul>
+      </div>` : '';
+
+    const argumentoHtml = event.argumentacion && event.argumentacion !== 'Sin argumentación' ? `
+      <div class="section">
+        <div class="section-title">Argumentación</div>
+        <div>${esc(event.argumentacion)}</div>
+      </div>` : '';
+
+    const recursosHtml = Array.isArray(event.recursos) && event.recursos.length > 0 ? `
+      <div class="section">
+        <div class="section-title">Recursos</div>
+        <table class="main-table">
+          ${event.recursos.map((r) => `
+            <tr>
+              <td class="t-label">${esc(r.cantidad || 1)} x ${esc(r.nombre_recurso || 'Recurso')}</td>
+              <td>${esc(r.recurso_tipo || 'No especificado')}</td>
+            </tr>
+          `).join('')}
+        </table>
+      </div>` : '';
+
+    const comiteHtml = Array.isArray(event.comite) && event.comite.length > 0 ? `
+      <div class="section">
+        <div class="section-title">Comité del Evento</div>
+        <table class="main-table">
+          ${event.comite.map((m) => `
+            <tr>
+              <td class="t-label">${esc([m.nombre, m.apellidopat, m.apellidomat].filter(Boolean).join(' ') || 'Miembro')}</td>
+              <td>${esc(m.role || 'Miembro')} · ${esc(m.email || 'Sin email')}</td>
+            </tr>
+          `).join('')}
+        </table>
+      </div>` : '';
+
+    const resultadosHtml = event.resultados ? `
+      <div class="section">
+        <div class="section-title">Resultados Esperados</div>
+        ${event.resultados.participacion_esperada ? `<div class="detail-row"><span class="label">Participación:</span> ${esc(event.resultados.participacion_esperada)}</div>` : ''}
+        ${event.resultados.satisfaccion_esperada ? `<div class="detail-row"><span class="label">Satisfacción:</span> ${esc(event.resultados.satisfaccion_esperada)}</div>` : ''}
+        ${event.resultados.otros_resultados ? `<div class="detail-row"><span class="label">Otros:</span> ${esc(event.resultados.otros_resultados)}</div>` : ''}
+      </div>` : '';
+
+    const estadoLabel = STATUS_LABELS[String(event.status || '').toLowerCase()] || event.status || 'Sin estado';
     const generadoEn = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
     const fasesRow = Array.isArray(event.fases) && event.fases.length > 0
-      ? event.fases.map(f => f.nrofase ? `Fase ${f.nrofase}` : null).filter(Boolean).join(' · ')
+      ? (event.fases.map((f) => (f?.nrofase ? `Fase ${f.nrofase}` : null)).filter(Boolean).join(' · ') || `Fase ${event.idfase || 1}`)
       : `Fase ${event.idfase || 1}`;
+
+    const moneyRows = (lista) => Array.isArray(lista) && lista.length > 0 ? `
+      <table class="money-table">
+        <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead>
+        <tbody>
+          ${lista.map((item) => `
+            <tr>
+              <td>${esc(item.descripcion || '—')}</td>
+              <td class="num">${esc(item.cantidad ?? 0)}</td>
+              <td class="num">Bs ${(Number(item.precio_unitario) || 0).toFixed(2)}</td>
+              <td class="num strong">Bs ${(Number(item.total) || 0).toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>` : '';
 
     const presupuestoHtml = event.presupuesto ? `
       <div class="section">
-        <div class="section-title">Presupuesto</div>
-        <div class="detail-row">Total Egresos: <strong class="negative">Bs ${(event.presupuesto.total_egresos || 0).toFixed(2)}</strong></div>
-        <div class="detail-row">Total Ingresos: <strong class="positive">Bs ${(event.presupuesto.total_ingresos || 0).toFixed(2)}</strong></div>
-        <div class="detail-row budget ${(event.presupuesto.balance || 0) >= 0 ? 'positive' : 'negative'}">
-          Balance: Bs ${(event.presupuesto.balance || 0).toFixed(2)}
-        </div>
+        <div class="section-title">Presupuesto del Evento</div>
+        ${Array.isArray(event.egresos) && event.egresos.length > 0 ? `<h3>Egresos</h3>${moneyRows(event.egresos)}` : ''}
+        <div class="detail-row"><span class="label">Total egresos:</span> <span class="negative">Bs ${(Number(event.presupuesto.total_egresos) || 0).toFixed(2)}</span></div>
+        ${Array.isArray(event.ingresos) && event.ingresos.length > 0 ? `<h3>Ingresos</h3>${moneyRows(event.ingresos)}` : ''}
+        <div class="detail-row"><span class="label">Total ingresos:</span> <span class="positive">Bs ${(Number(event.presupuesto.total_ingresos) || 0).toFixed(2)}</span></div>
+        <div class="balance">Balance económico: Bs ${(Number(event.presupuesto.balance) || 0).toFixed(2)}</div>
       </div>` : '';
 
     return `<!DOCTYPE html><html><head><meta charset="UTF-8">
@@ -524,7 +630,7 @@ const EventDetailScreen = () => {
         *{margin:0;padding:0;box-sizing:border-box}
         body{font-family:'Segoe UI',Arial,Helvetica,sans-serif;background:#D1D5DB;color:#1f2937;font-size:12px;line-height:1.55}
         .wrap{max-width:1000px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.08)}
-        .cover{background:linear-gradient(135deg,#123314 0%,#2d5016 55%,#C44200 100%);color:#fff;padding:38px 36px;position:relative}
+        .cover{background:linear-gradient(135deg,#0F172A 0%,#7C2D12 55%,#C44200 100%);color:#fff;padding:38px 36px;position:relative}
         .cover .uft-logo{display:flex;align-items:center;gap:14px;margin-bottom:16px}
         .cover .uft-monogram{width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800}
         .cover .uft-name{font-size:12.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
@@ -541,116 +647,105 @@ const EventDetailScreen = () => {
         .exec-value{font-size:16px;font-weight:800;color:#111827}
         .section{margin-top:20px}
         .section-title{font-size:14px;font-weight:800;color:#111827;text-transform:uppercase;border-left:4px solid #C44200;padding-left:10px;margin-bottom:10px;letter-spacing:.5px}
+        h3{font-size:11.5px;text-transform:uppercase;color:#475569;margin:10px 0 4px}
         .detail-row{margin-bottom:.2cm;padding:2px 0}
         .label{font-weight:700;color:#0F172A}
         ul{padding-left:1.1cm;margin:.15cm 0}
         li{margin-bottom:.25cm}
-        .positive{color:#047857;font-weight:700}
+        .positive{color:#C44200;font-weight:700}
         .negative{color:#dc2626;font-weight:700}
-        .budget{font-weight:800}
-        .main-table{width:100%;border-collapse:collapse;margin-top:6px}
-        .main-table td{padding:6px 0;border-bottom:1px solid #E6E9EF;font-size:11.5px}
+        .balance{margin-top:8px;padding:9px 12px;border-radius:8px;background:#FFF0E6;color:#C44200;font-weight:800;text-align:right}
+        .main-table,.money-table{width:100%;border-collapse:collapse;margin-top:6px}
+        .main-table td{padding:6px 0;border-bottom:1px solid #E6E9EF;font-size:11.5px;vertical-align:top}
         .main-table .t-label{font-weight:700;width:180px}
+        .money-table th{background:#F1F5F9;text-align:left;padding:6px 8px;font-size:10.5px;text-transform:uppercase;color:#475569}
+        .money-table td{padding:6px 8px;border-bottom:1px solid #E6E9EF;font-size:11.5px}
+        .money-table .num{text-align:right}
+        .money-table .strong{font-weight:800}
         img{max-width:100%;border-radius:8px;margin:.2cm 0}
         .footer{margin-top:26px;text-align:center;font-size:10.5px;color:#94A3B8;padding:12px 0 2px;border-top:1px solid #E6E9EF}
         .footer strong{color:#64748B}
         @media print{body{background:#fff}.wrap{box-shadow:none}}
       </style></head><body><div class="wrap">
 
-      <div class="cover">
-        <div class="uft-logo">
-          <div class="uft-monogram">UFT</div>
-          <div>
-            <div class="uft-name">Universidad Franz Tamayo</div>
-            <div class="uft-sub">Autoridad de Fiscalización y Transparencia Universitaria</div>
+        <div class="cover">
+          <div class="uft-logo">
+            <div class="uft-monogram">UFT</div>
+            <div>
+              <div class="uft-name">Universidad Franz Tamayo</div>
+              <div class="uft-sub">Autoridad de Fiscalización y Transparencia Universitaria</div>
+            </div>
           </div>
-        </div>
-        <div class="reporte-kicker">Informe de Gestión · Detalle de Evento</div>
-        <h1>${event.title}</h1>
-        <div class="cover-meta">
-          <div class="meta-chip">📅 ${event.date}</div>
-          <div class="meta-chip">🕒 ${event.time}</div>
-          <div class="meta-chip">📍 ${event.location}</div>
-          <div class="meta-chip">🏷 ${estadoLabel}</div>
-        </div>
-        <div class="accent-bar"></div>
-      </div>
-
-      <div class="content">
-
-        <div class="exec-grid">
-          <div class="exec-item">
-            <div class="exec-label">Estado</div>
-            <div class="exec-value">${estadoLabel}</div>
+          <div class="reporte-kicker">Informe de Gestión · Detalle de Evento</div>
+          <h1>${esc(event.title)}</h1>
+          <div class="cover-meta">
+            <div class="meta-chip">📅 ${esc(event.date)}</div>
+            <div class="meta-chip">🕒 ${esc(event.time)}</div>
+            <div class="meta-chip">📍 ${esc(event.location)}</div>
+            <div class="meta-chip">🏷 ${esc(estadoLabel)}</div>
           </div>
-          <div class="exec-item">
-            <div class="exec-label">Fase</div>
-            <div class="exec-value" style="font-size:13px">${fasesRow}</div>
-          </div>
-          <div class="exec-item">
-            <div class="exec-label">Ubicación</div>
-            <div class="exec-value" style="font-size:13px">${event.location}</div>
-          </div>
+          <div class="accent-bar"></div>
         </div>
 
-        ${event.creador ? `
-        <div class="section">
-          <div class="section-title">Propuesto por</div>
-          <div class="detail-row"><span class="label">Nombre:</span> ${event.creador.nombre}</div>
-          <div class="detail-row"><span class="label">Rol:</span> ${event.creador.role}</div>
-          <div class="detail-row"><span class="label">Email:</span> ${event.creador.email}</div>
-        </div>` : ''}
+        <div class="content">
+          ${event.imageUrl ? `<img src="${esc(event.imageUrl)}" style="width:100%;max-height:260px;object-fit:cover;" />` : ''}
 
-        ${event.Clasificacion ? `
-        <div class="section">
-          <div class="section-title">Clasificación Estratégica</div>
-          <div>${event.Clasificacion.nombreClasificacion} - ${event.Clasificacion.nombresubcategoria}</div>
-        </div>` : ''}
+          <div class="exec-grid">
+            <div class="exec-item">
+              <div class="exec-label">Estado</div>
+              <div class="exec-value">${esc(estadoLabel)}</div>
+            </div>
+            <div class="exec-item">
+              <div class="exec-label">Fase</div>
+              <div class="exec-value" style="font-size:13px">${esc(fasesRow)}</div>
+            </div>
+            <div class="exec-item">
+              <div class="exec-label">Responsable</div>
+              <div class="exec-value" style="font-size:13px">${esc(event.responsable || 'No especificado')}</div>
+            </div>
+          </div>
 
-        ${event.tiposEvento?.length > 0 ? `
-        <div class="section">
-          <div class="section-title">Tipos de Evento</div>
-          <ul>${event.tiposEvento.map(t => `<li>${t.nombretipo || 'Tipo desconocido'}</li>`).join('')}</ul>
-        </div>` : ''}
+          ${event.creador ? `
+          <div class="section">
+            <div class="section-title">Propuesto por</div>
+            <div class="detail-row"><span class="label">Nombre:</span> ${esc(event.creador.nombre)}</div>
+            <div class="detail-row"><span class="label">Rol:</span> ${esc(event.creador.role)}</div>
+            <div class="detail-row"><span class="label">Email:</span> ${esc(event.creador.email)}</div>
+          </div>` : ''}
 
-        ${segmentosHtml}
-        ${event.objetivosPDI?.length > 0 ? `
-        <div class="section">
-          <div class="section-title">Objetivos del PDI Institucional</div>
-          <ul>${event.objetivosPDI.map((p, i) => `<li>${i + 1}. ${p}</li>`).join('')}</ul>
-        </div>` : ''}
+          ${event.Clasificacion ? `
+          <div class="section">
+            <div class="section-title">Clasificación Estratégica</div>
+            <div>${esc(event.Clasificacion.nombreClasificacion)} - ${esc(event.Clasificacion.nombresubcategoria)}</div>
+          </div>` : ''}
 
-        ${actividadesHtml('Actividades Previas', event.actividadesPrevias)}
-        ${actividadesHtml('Actividades Durante el Evento', event.actividadesDurante)}
-        ${actividadesHtml('Actividades Después del Evento', event.actividadesPost)}
-        ${serviciosHtml}
-        ${layoutHtml}
+          ${Array.isArray(event.tiposEvento) && event.tiposEvento.length > 0 ? `
+          <div class="section">
+            <div class="section-title">Tipos de Evento</div>
+            <ul>${event.tiposEvento.map((t) => `<li>${esc(t.nombretipo || 'Tipo desconocido')}</li>`).join('')}</ul>
+          </div>` : ''}
 
-        ${event.resultados ? `
-        <div class="section">
-          <div class="section-title">Resultados Esperados</div>
-          ${event.resultados.participacion_esperada ? `<div class="detail-row">Participación: ${event.resultados.participacion_esperada}</div>` : ''}
-          ${event.resultados.satisfaccion_esperada ? `<div class="detail-row">Satisfacción: ${event.resultados.satisfaccion_esperada}</div>` : ''}
-          ${event.resultados.otros_resultados ? `<div class="detail-row">Otros: ${event.resultados.otros_resultados}</div>` : ''}
-        </div>` : ''}
+          ${segmentosHtml}
+          ${objetivosHtml}
+          ${pdiHtml}
+          ${argumentoHtml}
+          ${actividadesHtml('Actividades Previas', event.actividadesPrevias)}
+          ${actividadesHtml('Actividades Durante el Evento', event.actividadesDurante)}
+          ${actividadesHtml('Actividades Después del Evento', event.actividadesPost)}
+          ${serviciosHtml}
+          ${recursosHtml}
+          ${layoutHtml}
+          ${resultadosHtml}
+          ${comiteHtml}
+          ${presupuestoHtml}
 
-        ${event.comite?.length > 0 ? `
-        <div class="section">
-          <div class="section-title">Comité del Evento</div>
-          <ul>${event.comite.map(m => `<li>${[m.nombre, m.apellidopat, m.apellidomat].filter(Boolean).join(' ')} (${m.role}) - ${m.email}</li>`).join('')}</ul>
-        </div>` : ''}
-
-        ${presupuestoHtml}
-
-        <div class="footer">
-          <strong>Panel de Administración UFT</strong> · Sistema de Gestión de Eventos · ${event.title}<br>
-          Generado el ${generadoEn} · Documento confidencial de uso institucional
+          <div class="footer">
+            <strong>Panel de Administración UFT</strong> · Sistema de Gestión de Eventos · ${esc(event.title)}<br/>
+            Generado el ${esc(generadoEn)} · Documento confidencial de uso institucional
+          </div>
         </div>
-      </div>
-      </div></body></html>
-    `;
+      </div></body></html>`;
   };
-
   const generateEventPDF = async () => {
     if (!event) {
       Alert.alert('Error', 'No hay datos del evento para imprimir.');
@@ -661,12 +756,26 @@ const EventDetailScreen = () => {
 
     if (Platform.OS === 'web') {
       const printWindow = window.open('', '_blank');
-      printWindow.document.write(`
-        ${htmlContent}
-        <script>
-          setTimeout(() => { window.print(); window.close(); }, 500);
-        </script>
-      `);
+      if (!printWindow) {
+        Alert.alert('Error', 'Permite ventanas emergentes para ver el PDF.');
+        return;
+      }
+      const toolbar = `
+        <style>
+          .pdf-toolbar{position:fixed;top:12px;right:12px;z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border:1px solid #E6E9EF;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.14);font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#475569}
+          .pdf-toolbar button{padding:7px 13px;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700}
+          .pdf-toolbar .print{background:#C44200;color:#fff}
+          .pdf-toolbar .close{background:#F1F5F9;color:#334155}
+          @media print{.pdf-toolbar{display:none!important}}
+        </style>
+        <div class="pdf-toolbar">
+          <span>Vista previa del PDF</span>
+          <button class="print" onclick="window.print()">Imprimir PDF</button>
+          <button class="close" onclick="window.close()">Cerrar</button>
+        </div>
+        <script>window.focus();</script>`;
+      printWindow.document.title = 'Vista previa PDF - Evento';
+      printWindow.document.write(htmlContent.replace('</body>', `${toolbar}</body>`));
       printWindow.document.close();
       return;
     }
@@ -734,10 +843,9 @@ const EventDetailScreen = () => {
   const currentPhase = phaseInfo.number;
 
   const canPrint = event.status === 'aprobado';
-  const canProgram = user?.role !== 'admin' && event.status === 'aprobado' && event.idfase === 1;
   const canApprove = user?.role === 'admin' && event.status === 'pendiente';
   const canEdit = event.status === 'pendiente' && user?.role !== 'admin';
-  const hasActions = canPrint || canProgram || canApprove || canEdit;
+  const hasActions = canPrint || canApprove || canEdit;
 
   return (
     <View style={styles.screenContainer}>
@@ -1261,21 +1369,10 @@ const EventDetailScreen = () => {
               accessibilityLabel="Imprimir evento"
             >
               <Ionicons name="print-outline" size={20} color={COLORS.white} />
-              <Text style={styles.actionButtonText}>Imprimir Evento</Text>
+              <Text style={styles.actionButtonText}>Ver PDF e Imprimir</Text>
             </TouchableOpacity>
           )}
 
-          {canProgram && (
-            <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: COLORS.secondary }]}
-              onPress={() => router.push(`/admin/ProgramacionEvento?idevento=${event.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel="Ir a programación del evento"
-            >
-              <Ionicons name="calendar-outline" size={20} color={COLORS.white} />
-              <Text style={styles.actionButtonText}>Ir a Programación del Evento</Text>
-            </TouchableOpacity>
-          )}
 
           {canEdit && (
             <TouchableOpacity
