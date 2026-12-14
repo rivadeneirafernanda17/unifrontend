@@ -20,9 +20,34 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import EventProcessTimeline, { resolveCurrentPhase as resolveCurrentPhaseTimeline } from '../../components/admin/EventProcessTimeline';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-9618.up.railway.app';
 
 const TOKEN_KEY = 'adminAuthToken';
+
+// Resuelve la URL de imagen de un layout. GET /layouts ya devuelve
+// `imagenUrl` completa; si solo hay `url_imagen`, la armamos con API_BASE_URL.
+const getLayoutImageUri = (layout) => {
+  if (!layout) return null;
+  if (layout.imagenUrl) return layout.imagenUrl;
+  if (layout.url_imagen) return `${API_BASE_URL}/uploads/${layout.url_imagen}`;
+  return null;
+};
+
+// GET /eventos/:id a veces solo trae `idlayout` sin el objeto Layout completo.
+// Cuando pasa eso buscamos el layout en GET /layouts, que sí incluye imagenUrl.
+const fetchLayoutById = async (token, idlayout) => {
+  if (!idlayout) return null;
+  try {
+    const response = await axios.get(`${API_BASE_URL}/layouts`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const layouts = Array.isArray(response.data) ? response.data : [];
+    return layouts.find(l => l.idlayout === idlayout) || null;
+  } catch (err) {
+    console.error('Error al cargar datos del layout:', err);
+    return null;
+  }
+};
 
 const getTokenAsync = async () => {
   if (Platform.OS === 'web') {
@@ -72,26 +97,7 @@ const DIAS_MINIMOS_APROBACION = 7;
 const MESES_ES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
-];
-
-const STATUS_LABELS = {
-  pendiente: 'Pendiente',
-  proyectado: 'Proyectado',
-  aprobado: 'Aprobado',
-  programado: 'Programado',
-  rechazado: 'Rechazado',
-  cancelado: 'Cancelado',
-  vencido: 'Vencido',
-  completado: 'Completado',
-  finalizado: 'Finalizado',
-};
-
-const getLayoutImageUri = (layout) => {
-  if (!layout) return null;
-  if (layout.imagenUrl) return layout.imagenUrl;
-  if (layout.url_imagen) return `${API_BASE_URL}/uploads/${layout.url_imagen}`;
-  return null;
-};
+];  
 
 const getDaysRemainingDetail = (eventDate) => {
   if (!eventDate) return null;
@@ -308,6 +314,17 @@ const EventDetailScreen = () => {
       };
 
       if (!transformedEvent.id) throw new Error('El evento no tiene un ID válido.');
+
+      // Si el evento solo trae `idlayout` (sin url_imagen), cargamos el layout
+      // completo para poder mostrar la imagen elegida.
+      const idlayoutDelEvento = eventData.idlayout || transformedEvent.layout?.idlayout || null;
+      if ((!transformedEvent.layout || !getLayoutImageUri(transformedEvent.layout)) && idlayoutDelEvento) {
+        const layoutCompleto = await fetchLayoutById(token, idlayoutDelEvento);
+        if (layoutCompleto) {
+          transformedEvent.layout = layoutCompleto;
+        }
+      }
+
       setEvent(transformedEvent);
     } catch (err) {
       let errorMessage = `Error al cargar evento: ${err.message}`;
@@ -365,7 +382,7 @@ const EventDetailScreen = () => {
     }
   };
 
-  // ✅ NUEVO: Función para finalizar el evento y pasarlo a Fase 3
+  // ✅ NUEVO: Función para finalizar el evento y pasarlo a Fase 5 guardando los datos del balance
   const handleFinalizarEvento = async () => {
     Alert.alert(
       'Finalizar Evento',
@@ -383,9 +400,20 @@ const EventDetailScreen = () => {
                 return;
               }
 
+              const egresosReales = event.egresos || [];
+              const ingresosReales = event.ingresos || [];
+              
+              const totalEgresosReal = egresosReales.reduce((sum, e) => sum + (Number(e.total) || 0), 0);
+              const totalIngresosReal = ingresosReales.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+              const balanceReal = totalIngresosReal - totalEgresosReal;
+
               const response = await axios.put(
                 `${API_BASE_URL}/proyectos/${event.id}/finalizar-informe`,
-                {},
+                {
+                  egresos_reales: egresosReales,
+                  ingresos_reales: ingresosReales,
+                  balance_real: balanceReal,
+                },
                 { headers: { Authorization: `Bearer ${token}` } }
               );
 
@@ -408,293 +436,16 @@ const EventDetailScreen = () => {
   };
 
   const buildEventHtml = () => {
-    const esc = (value) => String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
     const actividadesHtml = (titulo, lista) => {
-      if (!Array.isArray(lista) || lista.length === 0) return '';
-      return `
-        <div class="section">
-          <div class="section-title">${esc(titulo)}</div>
-          <table class="main-table">
-            ${lista.map((a) => `
-              <tr>
-                <td class="t-label">${esc(a.nombreActividad || a.nombre || 'Actividad')}</td>
-                <td>
-                  <strong>Responsable:</strong> ${esc(a.responsable || 'No especificado')}<br/>
-                  <strong>Inicio:</strong> ${esc(formatDate(a.fechaInicio || a.fecha_inicio))}
-                  &nbsp;·&nbsp; <strong>Fin:</strong> ${esc(formatDate(a.fechaFin || a.fecha_fin))}
-                </td>
-              </tr>
-            `).join('')}
-          </table>
-        </div>`;
+      if (!lista || lista.length === 0) return '';
+      return `<div class="section"><div class="section-title">${titulo}</div><ul>${lista.map(a => `<li><strong>${a.nombreActividad || 'Actividad'}</strong><br/>Responsable: ${a.responsable || 'No especificado'}<br/>Inicio: ${formatDate(a.fechaInicio)} — Fin: ${formatDate(a.fechaFin)}</li>`).join('')}</ul></div>`;
     };
-
-    const serviciosHtml = Array.isArray(event.serviciosContratados) && event.serviciosContratados.length > 0 ? `
-      <div class="section">
-        <div class="section-title">Servicios Contratados</div>
-        <table class="main-table">
-          ${event.serviciosContratados.map((s) => `
-            <tr>
-              <td class="t-label">${esc(s.nombreServicio || 'Servicio')}</td>
-              <td>
-                ${s.caracteristica ? `<strong>Características:</strong> ${esc(s.caracteristica)}<br/>` : ''}
-                <strong>Fecha entrega:</strong> ${esc(formatDate(s.fechaInicio))}
-                ${s.observaciones ? `<br/><strong>Obs:</strong> ${esc(s.observaciones)}` : ''}
-              </td>
-            </tr>
-          `).join('')}
-        </table>
-      </div>` : '';
-
-    const layoutImgUri = getLayoutImageUri(event.layout);
-    const layoutHtml = event.layout ? `
-      <div class="section">
-        <div class="section-title">Layout del Evento</div>
-        ${layoutImgUri ? `<img src="${esc(layoutImgUri)}" style="width:100%;max-width:520px;border-radius:8px;margin-bottom:8px;" />` : ''}
-        <div>${esc(event.layout.nombre || `Layout ID: ${event.layout.idlayout}`)}</div>
-      </div>` : '';
-
-    const allSegments = [
-      ...(Array.isArray(event.segmentos) ? event.segmentos : []),
-      ...(Array.isArray(event.objetivos) ? event.objetivos : [])
-        .filter((o) => o && Array.isArray(o.segmentos))
-        .flatMap((o) => o.segmentos),
-    ];
-    const segMap = new Map();
-    allSegments.forEach((seg, index) => {
-      const key = seg?.idsegmento || seg?.nombre_segmento || `seg-${index}`;
-      if (!segMap.has(key)) segMap.set(key, seg);
-    });
-    const segmentosHtml = segMap.size > 0 ? `
-      <div class="section">
-        <div class="section-title">Segmentos Objetivo</div>
-        <table class="main-table">
-          ${Array.from(segMap.values()).map((seg, index) => `
-            <tr>
-              <td class="t-label">${index + 1}</td>
-              <td><strong>${esc(seg?.nombre_segmento || `Segmento ${index + 1}`)}</strong>${seg?.texto_personalizado ? ` · ${esc(seg.texto_personalizado)}` : ''}</td>
-            </tr>
-          `).join('')}
-        </table>
-      </div>` : '';
-
-    const objetivoTexto = (o) => typeof o === 'string'
-      ? o
-      : (o?.descripcion || o?.nombreobjetivo || o?.nombre || o?.objetivo || 'Objetivo');
-    const objetivosHtml = Array.isArray(event.objetivos) && event.objetivos.length > 0 ? `
-      <div class="section">
-        <div class="section-title">Objetivos del Evento</div>
-        <ul>${event.objetivos.map((o) => `<li>${esc(objetivoTexto(o))}</li>`).join('')}</ul>
-      </div>` : '';
-
-    const pdiList = (event.objetivosPDI || []).map((pdi) => typeof pdi === 'string'
-      ? pdi
-      : (pdi?.nombre || pdi?.nombreobjetivo || 'Objetivo PDI'));
-    const pdiHtml = pdiList.length > 0 ? `
-      <div class="section">
-        <div class="section-title">Objetivos del PDI Institucional</div>
-        <ul>${pdiList.map((p, i) => `<li>${i + 1}. ${esc(p)}</li>`).join('')}</ul>
-      </div>` : '';
-
-    const argumentoHtml = event.argumentacion && event.argumentacion !== 'Sin argumentación' ? `
-      <div class="section">
-        <div class="section-title">Argumentación</div>
-        <div>${esc(event.argumentacion)}</div>
-      </div>` : '';
-
-    const recursosHtml = Array.isArray(event.recursos) && event.recursos.length > 0 ? `
-      <div class="section">
-        <div class="section-title">Recursos</div>
-        <table class="main-table">
-          ${event.recursos.map((r) => `
-            <tr>
-              <td class="t-label">${esc(r.cantidad || 1)} x ${esc(r.nombre_recurso || 'Recurso')}</td>
-              <td>${esc(r.recurso_tipo || 'No especificado')}</td>
-            </tr>
-          `).join('')}
-        </table>
-      </div>` : '';
-
-    const comiteHtml = Array.isArray(event.comite) && event.comite.length > 0 ? `
-      <div class="section">
-        <div class="section-title">Comité del Evento</div>
-        <table class="main-table">
-          ${event.comite.map((m) => `
-            <tr>
-              <td class="t-label">${esc([m.nombre, m.apellidopat, m.apellidomat].filter(Boolean).join(' ') || 'Miembro')}</td>
-              <td>${esc(m.role || 'Miembro')} · ${esc(m.email || 'Sin email')}</td>
-            </tr>
-          `).join('')}
-        </table>
-      </div>` : '';
-
-    const resultadosHtml = event.resultados ? `
-      <div class="section">
-        <div class="section-title">Resultados Esperados</div>
-        ${event.resultados.participacion_esperada ? `<div class="detail-row"><span class="label">Participación:</span> ${esc(event.resultados.participacion_esperada)}</div>` : ''}
-        ${event.resultados.satisfaccion_esperada ? `<div class="detail-row"><span class="label">Satisfacción:</span> ${esc(event.resultados.satisfaccion_esperada)}</div>` : ''}
-        ${event.resultados.otros_resultados ? `<div class="detail-row"><span class="label">Otros:</span> ${esc(event.resultados.otros_resultados)}</div>` : ''}
-      </div>` : '';
-
-    const estadoLabel = STATUS_LABELS[String(event.status || '').toLowerCase()] || event.status || 'Sin estado';
-    const generadoEn = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-    const fasesRow = Array.isArray(event.fases) && event.fases.length > 0
-      ? (event.fases.map((f) => (f?.nrofase ? `Fase ${f.nrofase}` : null)).filter(Boolean).join(' · ') || `Fase ${event.idfase || 1}`)
-      : `Fase ${event.idfase || 1}`;
-
-    const moneyRows = (lista) => Array.isArray(lista) && lista.length > 0 ? `
-      <table class="money-table">
-        <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead>
-        <tbody>
-          ${lista.map((item) => `
-            <tr>
-              <td>${esc(item.descripcion || '—')}</td>
-              <td class="num">${esc(item.cantidad ?? 0)}</td>
-              <td class="num">Bs ${(Number(item.precio_unitario) || 0).toFixed(2)}</td>
-              <td class="num strong">Bs ${(Number(item.total) || 0).toFixed(2)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>` : '';
-
-    const presupuestoHtml = event.presupuesto ? `
-      <div class="section">
-        <div class="section-title">Presupuesto del Evento</div>
-        ${Array.isArray(event.egresos) && event.egresos.length > 0 ? `<h3>Egresos</h3>${moneyRows(event.egresos)}` : ''}
-        <div class="detail-row"><span class="label">Total egresos:</span> <span class="negative">Bs ${(Number(event.presupuesto.total_egresos) || 0).toFixed(2)}</span></div>
-        ${Array.isArray(event.ingresos) && event.ingresos.length > 0 ? `<h3>Ingresos</h3>${moneyRows(event.ingresos)}` : ''}
-        <div class="detail-row"><span class="label">Total ingresos:</span> <span class="positive">Bs ${(Number(event.presupuesto.total_ingresos) || 0).toFixed(2)}</span></div>
-        <div class="balance">Balance económico: Bs ${(Number(event.presupuesto.balance) || 0).toFixed(2)}</div>
-      </div>` : '';
-
-    return `<!DOCTYPE html><html><head><meta charset="UTF-8">
-      <style>
-        @page{size:A4 portrait;margin:13mm 11mm}
-        *{margin:0;padding:0;box-sizing:border-box}
-        body{font-family:'Segoe UI',Arial,Helvetica,sans-serif;background:#D1D5DB;color:#1f2937;font-size:12px;line-height:1.55}
-        .wrap{max-width:1000px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.08)}
-        .cover{background:linear-gradient(135deg,#123314 0%,#2d5016 55%,#C44200 100%);color:#fff;padding:38px 36px;position:relative}
-        .cover .uft-logo{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-        .cover .uft-monogram{width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800}
-        .cover .uft-name{font-size:12.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
-        .cover .uft-sub{font-size:10px;opacity:.85}
-        .cover .reporte-kicker{font-size:10px;letter-spacing:4px;text-transform:uppercase;opacity:.8;margin-top:4px}
-        .cover h1{font-size:25px;font-weight:800;margin:6px 0;line-height:1.15}
-        .cover .cover-meta{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap}
-        .cover .meta-chip{background:rgba(255,255,255,.12);padding:6px 14px;border-radius:18px;font-size:11px;font-weight:600}
-        .cover .accent-bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#fff}
-        .content{padding:26px 32px 36px}
-        .exec-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
-        .exec-item{border:1px solid #E6E9EF;border-radius:10px;padding:12px;text-align:center}
-        .exec-label{font-size:10px;color:#64748B;text-transform:uppercase;letter-spacing:.8px;font-weight:600;margin-bottom:4px}
-        .exec-value{font-size:16px;font-weight:800;color:#111827}
-        .section{margin-top:20px}
-        .section-title{font-size:14px;font-weight:800;color:#111827;text-transform:uppercase;border-left:4px solid #C44200;padding-left:10px;margin-bottom:10px;letter-spacing:.5px}
-        h3{font-size:11.5px;text-transform:uppercase;color:#475569;margin:10px 0 4px}
-        .detail-row{margin-bottom:.2cm;padding:2px 0}
-        .label{font-weight:700;color:#0F172A}
-        ul{padding-left:1.1cm;margin:.15cm 0}
-        li{margin-bottom:.25cm}
-        .positive{color:#047857;font-weight:700}
-        .negative{color:#dc2626;font-weight:700}
-        .balance{margin-top:8px;padding:9px 12px;border-radius:8px;background:#FFF0E6;color:#C44200;font-weight:800;text-align:right}
-        .main-table,.money-table{width:100%;border-collapse:collapse;margin-top:6px}
-        .main-table td{padding:6px 0;border-bottom:1px solid #E6E9EF;font-size:11.5px;vertical-align:top}
-        .main-table .t-label{font-weight:700;width:180px}
-        .money-table th{background:#F1F5F9;text-align:left;padding:6px 8px;font-size:10.5px;text-transform:uppercase;color:#475569}
-        .money-table td{padding:6px 8px;border-bottom:1px solid #E6E9EF;font-size:11.5px}
-        .money-table .num{text-align:right}
-        .money-table .strong{font-weight:800}
-        img{max-width:100%;border-radius:8px;margin:.2cm 0}
-        .footer{margin-top:26px;text-align:center;font-size:10.5px;color:#94A3B8;padding:12px 0 2px;border-top:1px solid #E6E9EF}
-        .footer strong{color:#64748B}
-        @media print{body{background:#fff}.wrap{box-shadow:none}}
-      </style></head><body><div class="wrap">
-
-        <div class="cover">
-          <div class="uft-logo">
-            <div class="uft-monogram">UFT</div>
-            <div>
-              <div class="uft-name">Universidad Franz Tamayo</div>
-              <div class="uft-sub">Autoridad de Fiscalización y Transparencia Universitaria</div>
-            </div>
-          </div>
-          <div class="reporte-kicker">Informe de Gestión · Detalle de Evento</div>
-          <h1>${esc(event.title)}</h1>
-          <div class="cover-meta">
-            <div class="meta-chip">📅 ${esc(event.date)}</div>
-            <div class="meta-chip">🕒 ${esc(event.time)}</div>
-            <div class="meta-chip">📍 ${esc(event.location)}</div>
-            <div class="meta-chip">🏷 ${esc(estadoLabel)}</div>
-          </div>
-          <div class="accent-bar"></div>
-        </div>
-
-        <div class="content">
-          ${event.imageUrl ? `<img src="${esc(event.imageUrl)}" style="width:100%;max-height:260px;object-fit:cover;" />` : ''}
-
-          <div class="exec-grid">
-            <div class="exec-item">
-              <div class="exec-label">Estado</div>
-              <div class="exec-value">${esc(estadoLabel)}</div>
-            </div>
-            <div class="exec-item">
-              <div class="exec-label">Fase</div>
-              <div class="exec-value" style="font-size:13px">${esc(fasesRow)}</div>
-            </div>
-            <div class="exec-item">
-              <div class="exec-label">Responsable</div>
-              <div class="exec-value" style="font-size:13px">${esc(event.responsable || 'No especificado')}</div>
-            </div>
-          </div>
-
-          ${event.creador ? `
-          <div class="section">
-            <div class="section-title">Propuesto por</div>
-            <div class="detail-row"><span class="label">Nombre:</span> ${esc(event.creador.nombre)}</div>
-            <div class="detail-row"><span class="label">Rol:</span> ${esc(event.creador.role)}</div>
-            <div class="detail-row"><span class="label">Email:</span> ${esc(event.creador.email)}</div>
-          </div>` : ''}
-
-          ${event.Clasificacion ? `
-          <div class="section">
-            <div class="section-title">Clasificación Estratégica</div>
-            <div>${esc(event.Clasificacion.nombreClasificacion)} - ${esc(event.Clasificacion.nombresubcategoria)}</div>
-          </div>` : ''}
-
-          ${Array.isArray(event.tiposEvento) && event.tiposEvento.length > 0 ? `
-          <div class="section">
-            <div class="section-title">Tipos de Evento</div>
-            <ul>${event.tiposEvento.map((t) => `<li>${esc(t.nombretipo || 'Tipo desconocido')}</li>`).join('')}</ul>
-          </div>` : ''}
-
-          ${segmentosHtml}
-          ${objetivosHtml}
-          ${pdiHtml}
-          ${argumentoHtml}
-          ${actividadesHtml('Actividades Previas', event.actividadesPrevias)}
-          ${actividadesHtml('Actividades Durante el Evento', event.actividadesDurante)}
-          ${actividadesHtml('Actividades Después del Evento', event.actividadesPost)}
-          ${serviciosHtml}
-          ${recursosHtml}
-          ${layoutHtml}
-          ${resultadosHtml}
-          ${comiteHtml}
-          ${presupuestoHtml}
-
-          <div class="footer">
-            <strong>Panel de Administración UFT</strong> · Sistema de Gestión de Eventos · ${esc(event.title)}<br/>
-            Generado el ${esc(generadoEn)} · Documento confidencial de uso institucional
-          </div>
-        </div>
-      </div></body></html>`;
+    const serviciosHtml = event.serviciosContratados?.length > 0 ? `<div class="section"><div class="section-title">Servicios Contratados</div><ul>${event.serviciosContratados.map(s => `<li><strong>${s.nombreServicio || 'Servicio'}</strong><br/>${s.caracteristica ? `Características: ${s.caracteristica}<br/>` : ''}Fecha Entrega: ${formatDate(s.fechaInicio)}${s.observaciones ? `<br/>Obs: ${s.observaciones}` : ''}</li>`).join('')}</ul></div>` : '';
+    const layoutHtml = event.layout ? `<div class="section"><div class="section-title">Layout del Evento</div><div>${event.layout.nombre || `Layout ID: ${event.layout.idlayout}`}</div></div>` : '';
+    
+    return `<html><head><meta charset="UTF-8"><style>@page { margin: 1cm; } body { font-family: Arial, sans-serif; padding: 1.5cm; line-height: 1.6; color: #333; } h1 { color: #C44200; margin-bottom: 0.5cm; border-bottom: 2px solid #C44200; padding-bottom: 0.3cm; } .section { margin-bottom: 1cm; } .section-title { font-size: 16px; font-weight: bold; color: #1e293b; margin-bottom: 0.3cm; padding-bottom: 0.2cm; border-bottom: 1px solid #ddd; } .detail-row { margin-bottom: 0.2cm; } .label { font-weight: bold; color: #0F172A; } ul { padding-left: 1cm; margin: 0.2cm 0; } li { margin-bottom: 0.3cm; } .budget { font-weight: bold; } .positive { color: #27ae60; } .negative { color: #EF4444; }</style></head><body><h1>${event.title}</h1><div class="section"><div class="section-title">Datos Generales</div><div class="detail-row"><span class="label">Fecha:</span> ${event.date}</div><div class="detail-row"><span class="label">Hora:</span> ${event.time}</div><div class="detail-row"><span class="label">Ubicación:</span> ${event.location}</div><div class="detail-row"><span class="label">Estado:</span> ${event.status}</div>${event.responsable ? `<div class="detail-row"><span class="label">Responsable:</span> ${event.responsable}</div>` : ''}</div>${event.creador ? `<div class="section"><div class="section-title">Propuesto por</div><div>${event.creador.nombre}</div><div>Rol: ${event.creador.role}</div><div>Email: ${event.creador.email}</div></div>` : ''}${event.Clasificacion ? `<div class="section"><div class="section-title">Clasificación Estratégica</div><div>${event.Clasificacion.nombreClasificacion} - ${event.Clasificacion.nombresubcategoria}</div></div>` : ''}${event.tiposEvento?.length > 0 ? `<div class="section"><div class="section-title">Tipos de Evento</div><ul>${event.tiposEvento.map(t => `<li>${t.nombretipo || 'Tipo desconocido'}</li>`).join('')}</ul></div>` : ''}${event.resultados ? `<div class="section"><div class="section-title">Resultados Esperados</div>${event.resultados.participacion_esperada ? `<div class="detail-row">Participación: ${event.resultados.participacion_esperada}</div>` : ''}${event.resultados.satisfaccion_esperada ? `<div class="detail-row">Satisfacción: ${event.resultados.satisfaccion_esperada}</div>` : ''}${event.resultados.otros_resultados ? `<div class="detail-row">Otros: ${event.resultados.otros_resultados}</div>` : ''}</div>` : ''}${event.recursos?.length > 0 ? `<div class="section"><div class="section-title">Recursos</div><ul>${event.recursos.map(r => `<li>${r.cantidad || 1} x ${r.nombre_recurso} (${r.recurso_tipo})</li>`).join('')}</ul></div>` : ''}${event.comite?.length > 0 ? `<div class="section"><div class="section-title">Comité del Evento</div><ul>${event.comite.map(m => `<li>${[m.nombre, m.apellidopat, m.apellidomat].filter(Boolean).join(' ')} (${m.role}) - ${m.email}</li>`).join('')}</ul></div>` : ''}${actividadesHtml('Actividades Previas', event.actividadesPrevias)}${actividadesHtml('Actividades Durante el Evento', event.actividadesDurante)}${actividadesHtml('Actividades Después del Evento', event.actividadesPost)}${serviciosHtml}${layoutHtml}${event.presupuesto ? `<div class="section"><div class="section-title">Presupuesto</div><div class="detail-row">Total Egresos: Bs ${(event.presupuesto.total_egresos || 0).toFixed(2)}</div><div class="detail-row">Total Ingresos: Bs ${(event.presupuesto.total_ingresos || 0).toFixed(2)}</div><div class="detail-row budget ${(event.presupuesto.balance || 0) >= 0 ? 'positive' : 'negative'}">Balance: Bs ${(event.presupuesto.balance || 0).toFixed(2)}</div></div>` : ''}</body></html>`;
   };
+
   const generateEventPDF = async () => {
     if (!event) { Alert.alert('Error', 'No hay datos del evento para imprimir.'); return; }
     const htmlContent = buildEventHtml();
@@ -962,8 +713,8 @@ const EventDetailScreen = () => {
         {event.idfase >= 2 && event.layout && (
           <View style={styles.sectionCard}>
             <SectionHeader icon="grid-outline" title="Layout del Evento" />
-            {event.layout.url_imagen ? (
-              <Image source={{ uri: `https://unibackend-production-8e63e137.up.railway.app/uploads/${event.layout.url_imagen}` }} style={styles.layoutImage} resizeMode="contain" />
+            {getLayoutImageUri(event.layout) ? (
+              <Image source={{ uri: getLayoutImageUri(event.layout) }} style={styles.layoutImage} resizeMode="contain" />
             ) : (
               <View style={styles.layoutPlaceholder}>
                 <Ionicons name="image-outline" size={50} color={COLORS.grayText} />
