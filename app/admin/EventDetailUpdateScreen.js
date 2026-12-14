@@ -484,13 +484,20 @@ const EventDetailScreen = () => {
         </table>
       </div>` : '';
 
-    const objetivoTexto = (o) => typeof o === 'string'
-      ? o
-      : (o?.descripcion || o?.nombreobjetivo || o?.nombre || o?.objetivo || 'Objetivo');
-    const objetivosHtml = Array.isArray(event.objetivos) && event.objetivos.length > 0 ? `
+    const objetivoTexto = (o) => {
+      if (typeof o === 'string') return o;
+      const base = o?.nombre_objetivo || o?.nombreobjetivo || o?.descripcion || o?.nombre || o?.objetivo || 'Objetivo';
+      return o?.texto_personalizado && o.texto_personalizado !== base
+        ? `${base} · ${o.texto_personalizado}`
+        : base;
+    };
+    const objetivosUnicos = Array.from(new Set(
+      (Array.isArray(event.objetivos) ? event.objetivos : []).map(objetivoTexto)
+    ));
+    const objetivosHtml = objetivosUnicos.length > 0 ? `
       <div class="section">
         <div class="section-title">Objetivos del Evento</div>
-        <ul>${event.objetivos.map((o) => `<li>${esc(objetivoTexto(o))}</li>`).join('')}</ul>
+        <ul>${objetivosUnicos.map((texto) => `<li>${esc(texto)}</li>`).join('')}</ul>
       </div>` : '';
 
     const pdiList = (event.objetivosPDI || []).map((pdi) => typeof pdi === 'string'
