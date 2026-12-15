@@ -116,11 +116,11 @@ const PhaseTimeline = ({ current }) => {
         return (
           <View key={ph.number} style={styles.timelineStep}>
             <View style={styles.timelineTrack}>
-              <View style={styles.timelineLine} />
-              <View style={styles.timelineDot}>
+              <View style={[styles.timelineLine, idx === 0 && styles.timelineLineHidden, prevDone && styles.timelineLineActive]} />
+              <View style={[styles.timelineDot, done ? { backgroundColor: ph.color, borderColor: ph.color } : styles.timelineDotIdle]}>
                 <Ionicons name={done ? ph.icon : 'ellipse-outline'} size={13} color={done ? COLORS.white : '#94A3B8'} />
               </View>
-              <View style={styles.timelineLine} />
+              <View style={[styles.timelineLine, idx === PHASES.length - 1 && styles.timelineLineHidden, (done && nextDone) && styles.timelineLineActive]} />
             </View>
             <Text style={[styles.timelineLabel, done && { color: ph.color, fontWeight: '700' }]} numberOfLines={2}>{ph.label}</Text>
           </View>
