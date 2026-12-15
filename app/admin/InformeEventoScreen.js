@@ -851,6 +851,23 @@ const InformeEventoScreen = () => {
         </View>
       </View>
 
+      {/* ASISTENCIA */}
+      {event?.id && (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Asistencia</Text>
+          <Text style={styles.detailText}>Escanea el pase QR del estudiante para registrar su asistencia al evento.</Text>
+          <TouchableOpacity
+            style={styles.scanButton}
+            onPress={() => router.push(`/admin/EscanearAsistencia?eventId=${event.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel="Escanear asistencia"
+          >
+            <Ionicons name="qr-code-outline" size={20} color={COLORS.white} />
+            <Text style={styles.inscritosButtonText}>Escanear asistencia</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* RESPONSABLE */}
       {event.idfase >= 2 && event.responsable && (
         <View style={styles.sectionCard}>
@@ -1367,7 +1384,7 @@ const InformeEventoScreen = () => {
   pdfButtonText: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
   inscritosButton: { flexDirection: 'row', backgroundColor: COLORS.secondary, paddingVertical: 12, borderRadius: 12, justifyContent: 'center', alignItems: 'center', gap: 8, marginBottom: 16 },
   inscritosButtonText: { color: COLORS.white, fontSize: 15, fontWeight: 'bold' },
-  scanButton: { flexDirection: 'row', backgroundColor: COLORS.success, paddingVertical: 12, borderRadius: 12, justifyContent: 'center', alignItems: 'center', gap: 8, marginBottom: 16 },
+  scanButton: { flexDirection: 'row', backgroundColor: COLORS.success, paddingVertical: 12, borderRadius: 12, justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 12 },
 
   eventInfoCard: {
     backgroundColor: COLORS.surface,
