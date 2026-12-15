@@ -987,13 +987,13 @@ const InformeEventoScreen = () => {
               <Text style={styles.listText}>Satisfacción: {event.resultados.satisfaccion_esperada}</Text>
             </View>
           )}
-          {event.resultados.otros_resultados && (
+          </View>
+      )}
+      {event.resultados.otros_resultados && (
             <View style={styles.listItem}>
               <Ionicons name="document-text-outline" size={16} color={COLORS.grayText} style={styles.listIcon} />
               <Text style={styles.listText}>Otros: {event.resultados.otros_resultados}</Text>
-            </View>
-          )}
-        </View>
+                </View>
       )}
 
       {/* RECURSOS SOLICITADOS */}
@@ -1031,6 +1031,7 @@ const InformeEventoScreen = () => {
                 <Ionicons name="arrow-down-circle" size={20} color={COLORS.logout} />
                 <Text style={styles.budgetSubtitle}>Egresos</Text>
               </View>
+              
 
               <View style={styles.budgetTableWrap}>
                 <View style={styles.budgetTableHeader}>
@@ -1048,7 +1049,6 @@ const InformeEventoScreen = () => {
                     <Text style={[styles.budgetCell, styles.budgetCellNum, styles.budgetCellTotal]}>Bs {parseFloat(egreso.total).toFixed(2)}</Text>
                   </View>
                 ))}
-                </View>
 
                 <View style={styles.budgetTotalRow}>
                   <Text style={[styles.budgetTotalLabel, { flex: 3 }]}>TOTAL EGRESOS:</Text>
@@ -1088,7 +1088,6 @@ const InformeEventoScreen = () => {
                   <Text style={[styles.budgetTotalValue, { color: COLORS.success }]}>Bs {(event.presupuesto.total_ingresos || 0).toFixed(2)}</Text>
                 </View>
               </View>
-            </View>
           )}
 
           <View style={styles.balanceFinal}>
@@ -1383,6 +1382,6 @@ const InformeEventoScreen = () => {
     lineHeight: 12,
     paddingHorizontal: 2,
   },
-}
-
+})
+};
 export default InformeEventoScreen;
