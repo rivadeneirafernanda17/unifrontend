@@ -1,12 +1,13 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList, ActivityIndicator,
-  StatusBar, Platform, TouchableOpacity, RefreshControl,
+  StatusBar, Platform, TouchableOpacity, RefreshControl, Modal,
 } from 'react-native';
 import { Stack, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import axios from 'axios';
+import QRCode from 'react-qr-code';
 
 const COLORS = {
   primary: '#C44B0A',
@@ -49,7 +50,7 @@ const getToken = async () => {
   }
 };
 
-const InscripcionCard = ({ evento, isNext, isPast, onPress }) => {
+const InscripcionCard = ({ evento, isNext, isPast, onPress, onVerQR }) => {
   const fecha = evento.fechaevento ? new Date(evento.fechaevento) : null;
   const diaSemana = fecha ? DIAS_SEMANA[fecha.getDay()] : '';
   const hora = evento.horaevento || 'Hora no especificada';
@@ -69,10 +70,10 @@ const InscripcionCard = ({ evento, isNext, isPast, onPress }) => {
           {diaSemana}
         </Text>
         <Text style={[styles.dateDay, isNext && styles.dateDayNext]}>
-          {fecha ? fecha.getDate() : '–'}
+          {fecha ? fecha.getDate() : '--'}
         </Text>
         <Text style={[styles.dateMonth, isNext && styles.dateMonthNext]}>
-          {fecha ? MESES[fecha.getMonth()] : '–'}
+          {fecha ? MESES[fecha.getMonth()] : '--'}
         </Text>
       </View>
 
@@ -107,6 +108,11 @@ const InscripcionCard = ({ evento, isNext, isPast, onPress }) => {
             </View>
           )}
         </View>
+
+        <TouchableOpacity style={styles.qrBtn} onPress={(e) => { e?.stopPropagation?.(); onVerQR(evento); }} accessibilityRole="button" accessibilityLabel="Ver pase QR">
+          <Ionicons name="qr-code-outline" size={16} color={COLORS.primary} />
+          <Text style={styles.qrBtnText}>Ver pase QR</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.statusIcon}>
@@ -164,6 +170,11 @@ const InscripcionScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [qrEvento, setQrEvento] = useState(null);
+  const [ticket, setTicket] = useState(null);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [ticketError, setTicketError] = useState(null);
 
   const fetchMisInscripciones = useCallback(async () => {
     console.log('🔄 [FETCH] Iniciando carga de inscripciones...');
@@ -241,6 +252,31 @@ const InscripcionScreen = () => {
     router.push(`/estudiante/eventos/${evento.id}`);
   };
 
+  const abrirTicketQR = async (evento) => {
+    setQrEvento(evento);
+    setQrModalVisible(true);
+    setTicket(null);
+    setTicketError(null);
+    setTicketLoading(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+      const res = await axios.get(`${API_BASE_URL}/eventos/${evento.id}/mi-ticket`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 10000,
+      });
+      setTicket(res.data);
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        setTicketError('Aún no hay un pase QR disponible para este evento.');
+      } else {
+        setTicketError(err?.response?.data?.message || err?.message || 'No se pudo cargar el pase QR.');
+      }
+    } finally {
+      setTicketLoading(false);
+    }
+  };
+
   console.log(' [RENDER] loading:', loading, 'error:', error, 'eventos:', eventos.length);
 
   return (
@@ -273,6 +309,7 @@ const InscripcionScreen = () => {
             isNext={item.id === nextEventId}
             isPast={item.fechaevento && new Date(item.fechaevento) < hoy}
             onPress={() => handleCardPress(item)}
+            onVerQR={abrirTicketQR}
           />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
@@ -324,6 +361,52 @@ const InscripcionScreen = () => {
           )
         }
       />
+
+      <Modal visible={qrModalVisible} transparent animationType="fade" onRequestClose={() => setQrModalVisible(false)} accessibilityViewIsModal={true}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Mi pase de asistencia</Text>
+                <Text style={styles.modalSubtitle} numberOfLines={2}>{qrEvento?.nombreevento || 'Evento'}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setQrModalVisible(false)} style={styles.modalClose} accessibilityRole="button" accessibilityLabel="Cerrar">
+                <Ionicons name="close" size={22} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {ticketLoading ? (
+              <View style={styles.ticketState}>
+                <ActivityIndicator size="large" color={COLORS.primary} />
+                <Text style={styles.ticketStateText}>Cargando tu pase QR...</Text>
+              </View>
+            ) : ticketError ? (
+              <View style={styles.ticketState}>
+                <Ionicons name="alert-circle-outline" size={40} color={COLORS.accent} />
+                <Text style={styles.ticketStateText}>{ticketError}</Text>
+              </View>
+            ) : ticket?.token ? (
+              <View style={styles.ticketBody}>
+                <Text style={styles.ticketHint}>Presenta este código QR el día del evento para registrar tu asistencia.</Text>
+                <View style={styles.qrWrapper}>
+                  <QRCode value={ticket.token} size={210} bgColor="#FFFFFF" fgColor="#111827" />
+                </View>
+                {ticket.codigoestudiante ? <Text style={styles.ticketCode}>Código: {ticket.codigoestudiante}</Text> : null}
+                {ticket.checkin_at ? (
+                  <View style={styles.checkedBadge}><Ionicons name="checkmark-circle" size={16} color={COLORS.success} /><Text style={styles.checkedBadgeText}>Asistencia registrada</Text></View>
+                ) : (
+                  <Text style={styles.ticketPending}>Aún sin registrar asistencia</Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.ticketState}>
+                <Ionicons name="qr-code-outline" size={40} color={COLORS.textMuted} />
+                <Text style={styles.ticketStateText}>No se encontró un código QR para este evento.</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -519,6 +602,35 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     textTransform: 'uppercase',
   },
+  qrBtn: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  qrBtnText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
+  modalCard: { backgroundColor: COLORS.white, borderRadius: 18, padding: 18, maxWidth: 420, width: '100%', alignSelf: 'center' },
+  modalHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: COLORS.textPrimary },
+  modalSubtitle: { fontSize: 13, color: COLORS.textSecondary, marginTop: 4 },
+  modalClose: { width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center' },
+  ticketBody: { alignItems: 'center' },
+  ticketHint: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 19, marginBottom: 14 },
+  qrWrapper: { padding: 14, backgroundColor: COLORS.white, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, marginBottom: 12 },
+  ticketCode: { fontSize: 13, fontWeight: '600', color: COLORS.textPrimary, marginBottom: 8 },
+  ticketPending: { fontSize: 13, color: COLORS.warning, fontWeight: '600' },
+  checkedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.successLight, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  checkedBadgeText: { fontSize: 13, fontWeight: '700', color: COLORS.success },
+  ticketState: { alignItems: 'center', paddingVertical: 28, gap: 10 },
+  ticketStateText: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20 },
   emptyContainer: {
     alignItems: 'center',
     paddingVertical: 60,
