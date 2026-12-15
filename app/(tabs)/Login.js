@@ -85,10 +85,11 @@ const LoginScreen = () => {
 
       if (response.status === 200 && response.data.token && response.data.user) {
         const { token, user } = response.data;
+        const role = String(user.role || '').trim();
 
         let TOKEN_KEY, USER_DATA_KEY;
 
-        switch (user.role) {
+        switch (role) {
           case 'admin':
           case 'academico':
           case 'daf':
@@ -96,6 +97,8 @@ const LoginScreen = () => {
             USER_DATA_KEY = 'adminUserData';
             break;
           case 'student':
+          case 'externo':
+          case 'external':
             TOKEN_KEY = 'studentAuthToken';
             USER_DATA_KEY = 'studentUserData';
             break;
@@ -185,7 +188,7 @@ const LoginScreen = () => {
         let targetRoute = '/';
         let routeParams = {};
 
-        switch (user.role) {
+        switch (role) {
           case 'admin':
             targetRoute = '/admin/HomeAdministradorScreen';
             routeParams = { nombre: user.nombre };
@@ -218,10 +221,13 @@ const LoginScreen = () => {
             targetRoute = '/admin/HomeServiciosEstudiantiles';
             routeParams = { nombre: user.nombre, idUsuario: user.id };
             break;
+          case 'externo':
+          case 'external':
+            targetRoute = '/Home';
+            break;
           default:
-            console.warn("⚠️ Rol no reconocido:", user.role);
-            showAlert('Acceso', 'Tu rol no tiene una interfaz asignada.');
-            targetRoute = '/';
+            console.warn("Rol no reconocido:", user.role);
+            targetRoute = '/Home';
             break;
         }
 
