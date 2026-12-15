@@ -207,6 +207,7 @@ const InformeEventoScreen = () => {
       ]);
 
       const eventData = eventRes.data;
+      const informe = informeRes.data?.informe || null;
       const transformedEvent = {
         id: eventData.idevento || null,
         title: eventData.nombreevento || 'Sin título',
@@ -215,6 +216,11 @@ const InformeEventoScreen = () => {
         fechaEventoRaw: eventData.fechaevento || null,
         horaevento: eventData.horaevento || null,
         location: eventData.lugarevento || 'Ubicación no especificada',
+        modalidad: eventData.modalidad || eventData.Modalidad?.nombremodalidad || null,
+        tipoEventoPrincipal: eventData.tipo_evento || eventData.TiposDeEvento?.[0]?.nombretipo || null,
+        descripcion: eventData.descripcion || eventData.descripcionevento || null,
+        objetivo: eventData.objetivo || null,
+        publicoObjetivo: eventData.publico_objetivo || eventData.publicoobjetivo || null,
         status: (eventData.estado || 'pendiente').toLowerCase(),
         imageUrl: eventData.imagenUrl || null,
         idfase: eventData.idfase || 1,
@@ -225,7 +231,7 @@ const InformeEventoScreen = () => {
         serviciosContratados: eventData.serviciosContratados || [],
         layout: eventData.layout || null,
         creador: eventData.creador ? {
-          nombre: `${eventData.creador.nombre} ${eventData.creador.apellidopat} ${eventData.creador.apellidomat}`,
+          nombre: `${eventData.creador.nombre || ''} ${eventData.creador.apellidopat || ''} ${eventData.creador.apellidomat || ''}`.trim(),
           email: eventData.creador.email,
           role: eventData.creador.role
         } : null,
@@ -240,6 +246,13 @@ const InformeEventoScreen = () => {
         presupuesto: eventData.Presupuesto || null,
         egresos: eventData.Egresos || [],
         ingresos: eventData.Ingresos || [],
+        informe: informe ? {
+          conclusion: informe.conclusion || informe.analisis_desviaciones || null,
+          recomendaciones: informe.recomendaciones || informe.lecciones_aprendidas || null,
+          estado: informe.estado || null,
+        } : null,
+        conclusion: informe?.conclusion || informe?.analisis_desviaciones || null,
+        recomendaciones: informe?.recomendaciones || informe?.lecciones_aprendidas || null,
       };
 
       setEvent(transformedEvent);
@@ -249,8 +262,6 @@ const InformeEventoScreen = () => {
       const sinPermisoRol = userRes.data.role !== 'admin' && userRes.data.role !== 'academico';
       setReadOnly(sinPermisoRol || yaFinalizado);
       setInformeFinalizado(yaFinalizado);
-
-      const informe = informeRes.data.informe;
       if (informe) {
         setSegAlcanzado({
           estudiantes: String(informe.segmento_alcanzado_estudiantes ?? ''),
@@ -557,6 +568,18 @@ const InformeEventoScreen = () => {
     .positive { color: #1e8e3e; font-weight: 700; }
     .negative { color: #c0392b; font-weight: 700; }
     .balance { margin-top: 8px; font-weight: 700; font-size: 10pt; }
+    @media screen {
+      body { background: #eef2f6; padding: 16px; }
+      .cover, .content { background: #fff; margin: 0 auto 16px auto; box-shadow: 0 2px 12px rgba(0,0,0,.12); max-width: 210mm; width: 100%; }
+      .cover { min-height: auto; padding: 24mm 20mm; }
+      .content { padding: 16mm 20mm; }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .cover, .content { box-shadow: none; margin: 0; width: 210mm; max-width: none; }
+      .cover { min-height: 297mm; padding: 28mm 24mm 24mm 24mm; }
+      .content { padding: 16mm 18mm 18mm 18mm; }
+    }
   </style>
 </head>
 <body>
@@ -600,7 +623,7 @@ const InformeEventoScreen = () => {
     <div class="section"><div class="section-title">Comité del Evento</div>${comiteHtml}</div>
     ${actividadesBloque('Actividades Previas', event?.actividadesPrevias)}
     ${actividadesBloque('Actividades Durante el Evento', event?.actividadesDurante)}
-    ${actividadesBloque('Actividades Después del Evento', event?.actividadesDespues)}
+    ${actividadesBloque('Actividades Después del Evento', event?.actividadesPost)}
     <div class="section"><div class="section-title">Servicios Contratados</div>${serviciosHtml}</div>
     <div class="section"><div class="section-title">Recursos Solicitados</div>${recursosHtml}</div>
     ${event?.layout ? `<div class="section"><div class="section-title">Layout / Mapa</div>${layoutImgUri ? `<img src="${esc(layoutImgUri)}" style="width:100%;max-width:520px;border:1px solid #ddd;border-radius:6px;margin-bottom:6px;" />` : ''}<div class="detail-row">${esc(event.layout?.nombre || 'Layout')}</div></div>` : ''}
