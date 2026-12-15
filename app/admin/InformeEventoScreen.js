@@ -792,6 +792,7 @@ const InformeEventoScreen = () => {
 
   return (
     <View style={styles.screenContainer}>
+      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
       {/* HERO CARD */}
       <View style={styles.heroCard}>
         {event.imageUrl ? (
@@ -1134,24 +1135,24 @@ const InformeEventoScreen = () => {
         </View>
       )}
 
-      {/* BARRA DE ACCIONES FIJA */}
+      </ScrollView>
       {hasActions && (
         <View style={styles.actionBar}>
           {canPrint && (
-            <TouchableOpacity style={styles.actionButton} onPress={generarPDF} accessibilityRole="button" accessibilityLabel="Ver PDF e Imprimir">
-              <Ionicons name="print-outline" size={20} color={COLORS.white} />
-              <Text style={styles.actionButtonText}>Ver PDF e Imprimir</Text>
+            <TouchableOpacity style={styles.actionButton} onPress={generarPDF} accessibilityRole="button" accessibilityLabel="Ver PDF">
+              <Ionicons name="print-outline" size={20} color={COLORS.primary} />
+              <Text style={styles.actionButtonText}>Ver PDF</Text>
             </TouchableOpacity>
           )}
           {canFinalize && (
-            <TouchableOpacity style={styles.actionButton} onPress={handleFinalizarInforme} accessibilityRole="button" accessibilityLabel="Finalizar informe">
+            <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]} onPress={handleFinalizarInforme} accessibilityRole="button" accessibilityLabel="Finalizar informe">
               <Ionicons name="checkmark-done-outline" size={20} color={COLORS.success} />
-              <Text style={styles.actionButtonText}>Finalizar</Text>
+              <Text style={[styles.actionButtonText, { color: COLORS.success }]}>Finalizar</Text>
             </TouchableOpacity>
           )}
           {canBack && (
-            <TouchableOpacity style={styles.actionButton} onPress={() => router.push(`/admin/EventosCompletados`)} accessibilityRole="button" accessibilityLabel="Volver a eventos">
-              <Ionicons name="arrow-left-circle-outline" size={20} color={COLORS.grayText} />
+            <TouchableOpacity style={styles.actionButton} onPress={() => router.push('/admin/EventosCompletados')} accessibilityRole="button" accessibilityLabel="Volver a eventos">
+              <Ionicons name="arrow-back-circle-outline" size={20} color={COLORS.grayText} />
               <Text style={styles.actionButtonText}>Volver</Text>
             </TouchableOpacity>
           )}
@@ -1166,7 +1167,7 @@ const InformeEventoScreen = () => {
   const styles = StyleSheet.create({
   screenContainer: { flex: 1, backgroundColor: COLORS.background },
   container: { flex: 1 },
-  contentContainer: { padding: 20, paddingBottom: 48 },
+  contentContainer: { padding: 20, paddingBottom: 100 },
   header: { backgroundColor: COLORS.primary, paddingTop: Platform.OS === 'ios' ? 55 : Platform.OS === 'web' ? 22 : 26, paddingBottom: 16, paddingHorizontal: 16 },
   headerBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerIconBtn: {
@@ -1297,6 +1298,35 @@ const InformeEventoScreen = () => {
   balanceFinal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: COLORS.grayLight, padding: 15, borderRadius: 12, marginTop: 10 },
   balanceFinalLabel: { fontSize: 16, fontWeight: 'bold', color: COLORS.darkText },
   balanceFinalValue: { fontSize: 18, fontWeight: 'bold' },
+
+  actionBar: {
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 12,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.grayLight,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  actionButtonText: {
+    color: COLORS.darkText,
+    fontSize: 13,
+    fontWeight: '700',
+  },
 
   inputCell: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 6, padding: 6, backgroundColor: COLORS.background, fontSize: 14, color: COLORS.darkText },
   inputCellDesc: { textAlign: 'left' },
