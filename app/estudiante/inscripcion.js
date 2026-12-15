@@ -267,10 +267,16 @@ const InscripcionScreen = () => {
       });
       setTicket(res.data);
     } catch (err) {
-      if (err?.response?.status === 404) {
-        setTicketError('Aún no hay un pase QR disponible para este evento.');
+      const status = err?.response?.status;
+      const serverMsg = err?.response?.data?.message;
+      const serverErr = err?.response?.data?.error;
+      if (status === 404) {
+        setTicketError(serverMsg || 'Aún no hay un pase QR disponible para este evento.');
+      } else if (status === 403) {
+        setTicketError(serverMsg || 'No estás inscrito en este evento.');
       } else {
-        setTicketError(err?.response?.data?.message || err?.message || 'No se pudo cargar el pase QR.');
+        const detail = [serverMsg, serverErr].filter(Boolean).join(': ');
+        setTicketError(detail || err?.message || 'No se pudo cargar el pase QR.');
       }
     } finally {
       setTicketLoading(false);
