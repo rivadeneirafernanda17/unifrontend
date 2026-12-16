@@ -41,9 +41,9 @@ const getTokenAsync = async () => {
 
 // Resuelve la URL de imagen de un layout. El backend a veces devuelve
 // `imagenUrl` (URL absoluta lista para usar) y otras veces solo
-// `url_imagen` (nombre de archivo relativo), seg├║n c├│mo se haya creado
+// `url_imagen` (nombre de archivo relativo), seg?n c?mo se haya creado
 // el layout. Sin este fallback, los layouts que solo traen `url_imagen`
-// se ven como placeholder vac├¡o aunque s├¡ tengan imagen generada.
+// se ven como placeholder vac?o aunque s? tengan imagen generada.
 const getLayoutImageUrl = (layout) => {
   if (!layout) return null;
   if (layout.imagenUrl) return layout.imagenUrl;
@@ -52,12 +52,12 @@ const getLayoutImageUrl = (layout) => {
 };
 
 const SUGERENCIAS_IA = [
-  { label: 'Aula', sub: 'filas de pupitres', prompt: 'distribuci├│n de aula para 50 personas en un sal├│n de conferencias' },
-  { label: 'Patio', sub: 'bancas alrededor', prompt: 'layout de patio exterior para 50 personas, evento al aire libre' },
-  { label: 'Circular', sub: 'banquete', prompt: 'mesas circulares para 50 personas ' },
-  { label: 'Auditorio', sub: 'escenario al frente', prompt: 'layout de auditorio con escenario al frente y filas de asientos para 50 personas' },
-  { label: 'Feria', sub: 'stands de exposici├│n', prompt: 'layout de feria con stands de exposici├│n distribuidos para 50 personas' },
-  { label: 'Comedor', sub: 'mesas rectangulares', prompt: 'layout de comedor con mesas rectangulares para 50 personas tipo banquete' },
+  { label: 'Aula', sub: 'Filas de pupitres', prompt: 'Distribuci?n de aula para 50 personas en un sal?n de conferencias' },
+  { label: 'Patio', sub: 'Bancas alrededor', prompt: 'Layout de patio exterior para 50 personas, evento al aire libre' },
+  { label: 'Circular', sub: 'Banquete', prompt: 'Mesas circulares para 50 personas' },
+  { label: 'Auditorio', sub: 'Escenario al frente', prompt: 'Layout de auditorio con escenario al frente y filas de asientos para 50 personas' },
+  { label: 'Feria', sub: 'Stands de exposici?n', prompt: 'Layout de feria con stands de exposici?n distribuidos para 50 personas' },
+  { label: 'Comedor', sub: 'Mesas rectangulares', prompt: 'Layout de comedor con mesas rectangulares para 50 personas tipo banquete' },
 ];
 
 const uriToBlob = async (uri) => {
@@ -97,7 +97,7 @@ const LayoutsScreen = () => {
   const seleccionarImagen = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permiso necesario', 'Necesitas permitir el acceso a la galer├¡a.');
+      Alert.alert('Permiso necesario', 'Necesitas permitir el acceso a la galer?a.');
       return;
     }
 
@@ -128,11 +128,11 @@ const LayoutsScreen = () => {
 };
 const eliminarLayout = async (layout) => {
   const confirmar = Platform.OS === 'web'
-    ? window.confirm(`┬┐Eliminar "${layout.nombre}"? Esta acci├│n no se puede deshacer.`)
+    ? window.confirm(`?Eliminar "${layout.nombre}"? Esta acci?n no se puede deshacer.`)
     : await new Promise((resolve) => {
         Alert.alert(
           'Eliminar layout',
-          `┬┐Eliminar "${layout.nombre}"? Esta acci├│n no se puede deshacer.`,
+          `?Eliminar "${layout.nombre}"? Esta acci?n no se puede deshacer.`,
           [
             { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Eliminar', style: 'destructive', onPress: () => resolve(true) },
@@ -205,7 +205,7 @@ const subirLayout = async () => {
     try {
       const token = await getTokenAsync();
       if (!token) {
-        Alert.alert('Error', 'No est├ís autenticado.');
+        Alert.alert('Error', 'No est?s autenticado.');
         return;
       }
 
@@ -229,14 +229,14 @@ const subirLayout = async () => {
         },
       });
 
-      Alert.alert('├ëxito', 'Layout subido correctamente.');
+      Alert.alert('?xito', 'Layout subido correctamente.');
       setNombreLayout('');
       setImagenUri(null);
       cargarLayouts();
 
     } catch (error) {
       console.error('Error al subir layout:', error);
-      const mensaje = error.response?.data?.message || error.response?.data?.error || 'No se pudo subir el layout. Verifica que el servidor est├⌐ activo.';
+      const mensaje = error.response?.data?.message || error.response?.data?.error || 'No se pudo subir el layout. Verifica que el servidor est? activo.';
       Alert.alert('Error', mensaje);
     } finally {
       setLoading(false);
@@ -252,7 +252,7 @@ const subirLayout = async () => {
     try {
       const token = await getTokenAsync();
       if (!token) {
-        Alert.alert('Error', 'No est├ís autenticado.');
+        Alert.alert('Error', 'No est?s autenticado.');
         return;
       }
 
@@ -260,7 +260,7 @@ const subirLayout = async () => {
         headers: { 'Authorization': `Bearer ${token}` },
       });
 
-      Alert.alert('├ëxito', 'Layout generado con IA. Ahora puedes usarlo directamente.');
+      Alert.alert('?xito', 'Layout generado con IA. Ahora puedes usarlo directamente.');
       setPromptIA('');
       setRecursosSeleccionados([]);
       cargarLayouts();
@@ -343,7 +343,7 @@ const subirLayout = async () => {
         <View style={st.infoBanner}>
           <Ionicons name="information-circle-outline" size={16} color={C.info} />
           <Text style={st.infoBannerText}>
-            El layout se usar├í como referencia visual para ubicar mesas y recursos en el evento.
+            El layout se usar? como referencia visual para ubicar mesas y recursos en el evento.
           </Text>
         </View>
 
@@ -355,7 +355,7 @@ const subirLayout = async () => {
             </View>
             <View style={st.sectionHeadText}>
               <Text style={st.sectionTitle}>Generar con IA</Text>
-              <Text style={st.sectionSub}>Crea el plano autom├íticamente en segundos</Text>
+              <Text style={st.sectionSub}>Crea el plano autom?ticamente en segundos</Text>
             </View>
           </View>
 
@@ -364,9 +364,9 @@ const subirLayout = async () => {
             <Ionicons name="chatbox-ellipses-outline" size={17} color={C.t3} />
             <TextInput
               style={st.input}
-              placeholder="Ej: distribuci├│n de aula para 50 personas"
+              placeholder="Ej: distribuci?n de aula para 50 personas"
               placeholderTextColor={C.t3}
-              accessibilityLabel="Descripci├│n del layout"
+              accessibilityLabel="Descripci?n del layout"
               value={promptIA}
               onChangeText={setPromptIA}
             />
@@ -445,7 +445,7 @@ const subirLayout = async () => {
           {generandoIA ? (
             <View style={st.genLoading}>
               <ActivityIndicator color={C.primary} size="small" />
-              <Text style={st.genLoadingText}>Generando layoutΓÇª</Text>
+              <Text style={st.genLoadingText}>Generando layout...</Text>
             </View>
           ) : (
             <TouchableOpacity style={st.primaryBtn} onPress={generarConIA} activeOpacity={0.85}>
@@ -463,7 +463,7 @@ const subirLayout = async () => {
             </View>
             <View style={st.sectionHeadText}>
               <Text style={st.sectionTitle}>Subir imagen</Text>
-              <Text style={st.sectionSub}>Sube un plano o foto del sal├│n ya existente</Text>
+              <Text style={st.sectionSub}>Sube un plano o foto del sal?n ya existente</Text>
             </View>
           </View>
 
@@ -472,7 +472,7 @@ const subirLayout = async () => {
             <Ionicons name="pricetag-outline" size={17} color={C.t3} />
             <TextInput
               style={st.input}
-              placeholder="Ej: Layout Sal├│n Principal"
+              placeholder="Ej: Layout Sal?n Principal"
               placeholderTextColor={C.t3}
               accessibilityLabel="Nombre del layout"
               value={nombreLayout}
@@ -500,7 +500,7 @@ const subirLayout = async () => {
                 <Ionicons name="image-outline" size={26} color={C.success} />
               </View>
               <Text style={st.dropTitle}>Toca para seleccionar una imagen</Text>
-              <Text style={st.dropSub}>PNG o JPG ┬╖ recomendado 4:3</Text>
+              <Text style={st.dropSub}>PNG o JPG ? recomendado 4:3</Text>
             </TouchableOpacity>
           )}
 
@@ -530,19 +530,19 @@ const subirLayout = async () => {
             </View>
           )}
           {modoSeleccion && (
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, color: C.t2 }}>{seleccionados.length} sel.</Text>
+            <View style={st.selActions}>
+              <Text style={{ fontSize: 12, color: C.t2, fontWeight: '600' }}>{seleccionados.length} seleccionado(s)</Text>
               <TouchableOpacity style={st.selCancelBtn} onPress={cancelarSeleccion}>
                 <Text style={st.selCancelText}>Cancelar</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={st.selDeleteBtn} onPress={eliminarSeleccionados} disabled={seleccionados.length === 0}>
+              <TouchableOpacity style={[st.selDeleteBtn, seleccionados.length === 0 && { opacity: 0.5 }]} onPress={eliminarSeleccionados} disabled={seleccionados.length === 0}>
                 <Ionicons name="trash-outline" size={14} color={C.surface} />
                 <Text style={st.selDeleteText}>Eliminar</Text>
               </TouchableOpacity>
             </View>
           )}
         </View>
-        <Text style={st.savedHint}>{modoSeleccion ? 'Toca para marcar/desmarcar.' : 'Mant?n presionado una imagen para seleccionar varias.'}</Text>
+        <Text style={st.savedHint}>{modoSeleccion ? 'Toca cada imagen para marcarla o desmarcarla.' : 'Mant?n presionada una imagen para seleccionar varias.'}</Text>
 
         {loadingLayouts ? (
           <View style={st.emptyCard}>
@@ -754,7 +754,7 @@ const st = StyleSheet.create({
 
   savedHeader: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    marginTop: 6, marginBottom: 12,
+    marginTop: 6, marginBottom: 6, flexWrap: 'wrap',
   },
   savedTitle: { fontSize: 16, fontWeight: '800', color: C.t1 },
   countBadge: {
@@ -773,19 +773,20 @@ const st = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', gap: 12,
   },
   galleryCard: {
-  galleryCardSel: { borderColor: C.primary, borderWidth: 2, backgroundColor: '#fff7f5' },
-  selectCheck: { position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#fff', backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  selectCheckOn: { backgroundColor: C.primary, borderColor: C.primary },
-  selCancelBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
-  selCancelText: { fontSize: 12, color: C.t2, fontWeight: '600' },
-  selDeleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: C.danger },
-  selDeleteText: { fontSize: 12, color: C.surface, fontWeight: '700' },
-  savedHint: { fontSize: 12, color: C.t3, marginTop: 4, marginBottom: 8 },
     width: '47%', backgroundColor: C.surface, borderRadius: 12,
     borderWidth: 0.5, borderColor: C.border, overflow: 'hidden',
     shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
     elevation: 1,
   },
+  galleryCardSel: { borderColor: C.primary, borderWidth: 2, backgroundColor: '#FFF7F5' },
+  selectCheck: { position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#fff', backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  selectCheckOn: { backgroundColor: C.primary, borderColor: C.primary },
+  selActions: { flexDirection: 'row', gap: 8, alignItems: 'center', marginLeft: 'auto', flexWrap: 'wrap' },
+  selCancelBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
+  selCancelText: { fontSize: 12, color: C.t2, fontWeight: '600' },
+  selDeleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: C.danger },
+  selDeleteText: { fontSize: 12, color: C.surface, fontWeight: '700' },
+  savedHint: { fontSize: 12, color: C.t3, marginTop: 0, marginBottom: 10 },
   galleryImage: {
     width: '100%', height: 110, backgroundColor: C.bg,
   },
