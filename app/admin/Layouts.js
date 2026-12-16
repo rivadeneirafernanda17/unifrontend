@@ -552,7 +552,7 @@ const subirLayout = async () => {
           <View style={st.emptyCard}>
             <Ionicons name="images-outline" size={28} color={C.t3} />
             <Text style={st.emptyText}>
-              A├║n no hay layouts guardados.
+              A?n no hay layouts guardados.
             </Text>
           </View>
         ) : (
