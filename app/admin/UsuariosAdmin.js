@@ -145,7 +145,8 @@ const UsuariosAdmin = () => {
     apellidopat: '',
     apellidomat: '',
     username: '',
-    email: ''
+    email: '',
+    contrasenia: ''
   });
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -304,6 +305,7 @@ const UsuariosAdmin = () => {
       apellidomat: user.apellidomat || '',
       username: user.username || '',
       email: user.email || '',
+      contrasenia: '',
     });
     setShowEditModal(true);
   };
@@ -367,26 +369,38 @@ const UsuariosAdmin = () => {
     setIsUpdating(true);
     try {
       const token = await getTokenAsync();
+      const payload = {
+        nombre: editFormData.nombre,
+        apellidopat: editFormData.apellidopat,
+        apellidomat: editFormData.apellidomat,
+        username: editFormData.username,
+        email: editFormData.email,
+      };
+      if (editFormData.contrasenia && editFormData.contrasenia.trim() !== '') {
+        payload.contrasenia = editFormData.contrasenia.trim();
+      }
+
       await axios.put(
         `${API_BASE_URL}/users/${userToEdit.id}`,
-        editFormData,
+        payload,
         { headers: { 'Authorization': `Bearer ${token}` } }
       );
 
-      Alert.alert('Éxito', 'El perfil ha sido actualizado correctamente.');
+      Alert.alert('Éxito', editFormData.contrasenia ? 'Perfil y contraseña actualizados correctamente.' : 'El perfil ha sido actualizado correctamente.');
       setShowEditModal(false);
 
       setUsers(prevUsers =>
-        prevUsers.map(u => (u.id === userToEdit.id ? { ...u, ...editFormData } : u))
+        prevUsers.map(u => (u.id === userToEdit.id ? { ...u, ...payload } : u))
       );
 
       if (currentUser && currentUser.id === userToEdit.id) {
-        setCurrentUser(prev => ({ ...prev, ...editFormData }));
+        setCurrentUser(prev => ({ ...prev, ...payload }));
       }
 
     } catch (error) {
       console.error("Error al actualizar perfil:", error);
-      Alert.alert('Error', 'No se pudo actualizar el perfil. Verifica tu conexión o intenta más tarde.');
+      const msg = error?.response?.data?.message || 'No se pudo actualizar el perfil. Verifica tu conexión o intenta más tarde.';
+      Alert.alert('Error', msg);
     } finally {
       setIsUpdating(false);
     }
@@ -584,6 +598,21 @@ const UsuariosAdmin = () => {
                     placeholderTextColor={COLORS.textTertiary}
                     accessibilityLabel="Correo Electrónico"
                   />
+
+                  <Text style={styles.inputLabel}>Nueva contrase?a</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editFormData.contrasenia}
+                    onChangeText={(text) => setEditFormData({ ...editFormData, contrasenia: text })}
+                    placeholder="Dejar en blanco para no cambiar"
+                    secureTextEntry
+                    autoCapitalize="none"
+                    placeholderTextColor={COLORS.textTertiary}
+                    accessibilityLabel="Nueva contrase?a"
+                  />
+                  <Text style={{ fontSize: 12, color: COLORS.textTertiary, marginTop: -6, marginBottom: 12 }}>
+                    D?jalo vac?o si no deseas cambiar la contrase?a.
+                  </Text>
 
                   <TouchableOpacity
                     style={[styles.saveButton, isUpdating && styles.saveButtonDisabled]}
