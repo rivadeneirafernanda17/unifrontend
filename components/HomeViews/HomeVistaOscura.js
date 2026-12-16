@@ -49,10 +49,10 @@ export default function HomeVistaOscura() {
   const { allEvents, loading, error } = useHomeEvents();
   const [selectedFacultad, setSelectedFacultad] = useState(mockCategories[0]);
 
-  const eventos = useMemo(
-    () => filterEventsByFaculty(allEvents, selectedFacultad.id),
-    [allEvents, selectedFacultad]
-  );
+  const eventos = useMemo(() => {
+    const filtered = filterEventsByFaculty(allEvents, selectedFacultad.id);
+    return filtered.filter((ev) => ev.evento_externo === true || ev.evento_externo === 'true' || ev.evento_externo === 1);
+  }, [allEvents, selectedFacultad]);
 
   if (loading) {
     return (

@@ -15,46 +15,72 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import CustomAlert from '../../../components/CustomAlert';
 import { useFocusEffect } from '@react-navigation/native';
 
-// Configuración de API
+// Configuracion de API
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
-const TOKEN_KEY = 'adminAuthToken';
+
+const TOKEN_KEY_BY_ROLE = {
+  admin: 'adminAuthToken',
+  academico: 'adminAuthToken',
+  daf: 'adminAuthToken',
+  student: 'studentAuthToken',
+  externo: 'studentAuthToken',
+  external: 'studentAuthToken',
+  comunicacion: 'comunicacionAuthToken',
+  TI: 'tiAuthToken',
+  recursos: 'recursosAuthToken',
+  Admisiones: 'admisionesAuthToken',
+  'Serv. Estudiatil': 'serviciosEstudiantilesAuthToken',
+};
+
+const getStoredRole = async () => {
+  try {
+    const raw = Platform.OS === 'web'
+      ? sessionStorage.getItem('usuario')
+      : await AsyncStorage.getItem('usuario');
+    if (!raw) return null;
+    return JSON.parse(raw).role || null;
+  } catch (e) {
+    return null;
+  }
+};
 
 const getTokenAsync = async () => {
-  if (Platform.OS === 'web') {
-    try {
-      return sessionStorage.getItem(TOKEN_KEY);
-    } catch (e) {
-      console.error("Error al acceder a sessionStorage en web:", e);
+  try {
+    const role = await getStoredRole();
+    const key = TOKEN_KEY_BY_ROLE[role] || null;
+    if (Platform.OS === 'web') {
+      if (key) {
+        const v = sessionStorage.getItem(key);
+        if (v) return v;
+      }
+      for (const k of Object.values(TOKEN_KEY_BY_ROLE)) {
+        const v = sessionStorage.getItem(k);
+        if (v) return v;
+      }
       return null;
     }
-  } else {
-    try {
-      return await SecureStore.getItemAsync(TOKEN_KEY);
-    } catch (e) {
-      console.error("Error al obtener token de SecureStore en nativo:", e);
-      return null;
+    if (key) {
+      const v = await SecureStore.getItemAsync(key);
+      if (v) return v;
     }
+    for (const k of [...new Set(Object.values(TOKEN_KEY_BY_ROLE))]) {
+      const v = await SecureStore.getItemAsync(k);
+      if (v) return v;
+    }
+    return null;
+  } catch (e) {
+    console.error('Error al obtener token:', e);
+    return null;
   }
 };
 
-const deleteTokenAsync = async () => {
-  if (Platform.OS === 'web') {
-    try {
-      sessionStorage.removeItem(TOKEN_KEY);
-    } catch (e) {
-      console.error("Error al eliminar token de sessionStorage en web:", e);
-    }
-  } else {
-    try {
-      await SecureStore.deleteItemAsync(TOKEN_KEY);
-    } catch (e) {
-      console.error("Error al eliminar token de SecureStore en nativo:", e);
-    }
-  }
-};
+const deleteTokenAsync = async () => {};
 
 const COLORS = {
   primary: '#C44200',
@@ -141,6 +167,9 @@ const ItemDetailScreen = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [user, setUser] = useState(null);
+  const [userRole, setUserRole] = useState(null);
+  const [inscribiendo, setInscribiendo] = useState(false);
+  const [yaInscrito, setYaInscrito] = useState(false);
   const [showApproveAlert, setShowApproveAlert] = useState(false);
   const [showRejectAlert, setShowRejectAlert] = useState(false);
 
@@ -159,14 +188,15 @@ const ItemDetailScreen = () => {
     setLoading(true);
     setError(null);
     try {
+      const role = await getStoredRole();
+      setUserRole(role);
       const token = await getTokenAsync();
       if (!token) {
-        Alert.alert('Sesión Expirada', 'Por favor, inicia sesión de nuevo.');
-        await deleteTokenAsync();
-        router.replace('/LoginAdmin');
+        Alert.alert('Sesi?n expirada', 'Por favor, inicia sesi?n de nuevo.');
+        router.replace('/(tabs)/Login');
         return;
       }
-      const [eventResponse, userResponse] = await Promise.all([
+      const [eventResponse] = await Promise.all([
         axios.get(`${API_BASE_URL}/eventos/${numericId}`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
@@ -191,6 +221,7 @@ const ItemDetailScreen = () => {
         imageUrl: eventData.imagenUrl || null,
         idfase: eventData.idfase || 1,
         fases: eventData.fases || [],
+        eventoExterno: eventData.evento_externo === true || eventData.evento_externo === 'true' || eventData.evento_externo === 1,
 
         Clasificacion: eventData.Clasificacion || null,
         subcategoria: eventData.subcategoria || null,
@@ -262,6 +293,38 @@ const ItemDetailScreen = () => {
     }
   };
 
+  const handleInscribir = async () => {
+    if (!event?.id) return;
+    setInscribiendo(true);
+    try {
+      const token = await getTokenAsync();
+      if (!token) {
+        Alert.alert('Sesi?n requerida', 'Inicia sesi?n para inscribirte.');
+        router.replace('/(tabs)/Login');
+        return;
+      }
+      await axios.post(`${API_BASE_URL}/estudiantes/${event.id}/registrar`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setYaInscrito(true);
+      Alert.alert('Inscripci?n exitosa', 'Te has inscrito al evento correctamente.');
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setYaInscrito(true);
+        Alert.alert('Ya inscrito', 'Ya est?s inscrito en este evento.');
+      } else if (err.response?.status === 401) {
+        Alert.alert('Sesi?n expirada', 'Inicia sesi?n nuevamente para inscribirte.');
+        router.replace('/(tabs)/Login');
+      } else if (err.response?.status === 403) {
+        Alert.alert('No permitido', err.response?.data?.error || 'Solo estudiantes o usuarios externos pueden inscribirse.');
+      } else {
+        Alert.alert('Error', err.response?.data?.error || err.response?.data?.message || 'No se pudo completar la inscripci?n.');
+      }
+    } finally {
+      setInscribiendo(false);
+    }
+  };
+
   useEffect(() => {
     if (id) {
       fetchEventDetails();
@@ -309,6 +372,8 @@ const ItemDetailScreen = () => {
 
   const statusMeta = STATUS_META[event.status] || STATUS_META.pendiente;
   const initials = (event.creador?.nombre || 'U').split(' ').filter(Boolean).slice(0, 2).map(n => n[0]).join('').toUpperCase();
+  const isExternalUser = ['externo', 'external'].includes(String(userRole || '').toLowerCase());
+  const canEnroll = isExternalUser && !!event.eventoExterno && event.status === 'aprobado';
 
   return (
     <View style={styles.screenContainer}>
@@ -415,6 +480,26 @@ const ItemDetailScreen = () => {
               </View>
             </View>
           </Section>
+        )}
+
+        {canEnroll && (
+          <View style={styles.enrollContainer}>
+            <TouchableOpacity
+              style={[styles.enrollButton, (inscribiendo || yaInscrito) && styles.enrollButtonDisabled]}
+              onPress={handleInscribir}
+              disabled={inscribiendo || yaInscrito}
+              activeOpacity={0.85}
+            >
+              {inscribiendo ? (
+                <ActivityIndicator color={COLORS.white} />
+              ) : (
+                <>
+                  <Ionicons name={yaInscrito ? 'checkmark-circle' : 'person-add-outline'} size={20} color={COLORS.white} />
+                  <Text style={styles.enrollButtonText}>{yaInscrito ? 'Ya est?s inscrito' : 'Inscribirme al evento'}</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
         )}
 
         <View style={{ height: 40 }} />
@@ -679,6 +764,33 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 12,
     fontStyle: 'italic',
+  },
+  enrollContainer: {
+    marginTop: 24,
+    paddingHorizontal: 20,
+  },
+  enrollButton: {
+    backgroundColor: COLORS.primary,
+    minHeight: 52,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+    elevation: 3,
+    shadowColor: COLORS.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 6,
+  },
+  enrollButtonDisabled: {
+    opacity: 0.75,
+  },
+  enrollButtonText: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '800',
   },
 });
 
