@@ -241,7 +241,7 @@ const diasAntesEvento = (fechaStr) => {
   return fecha.isValid() ? fecha.startOf('day').diff(dayjs().startOf('day'), 'day') : null;
 };
 
-const ProgresoEventoCard = ({ evento, router, currentUserId }) => {
+const ProgresoEventoCard = ({ evento, router, currentUserId, onVerAsistentes }) => {
   const breathe = useRef(new Animated.Value(0)).current;
 
   const estRaw = String((evento && evento.estado) || 'pendiente').toLowerCase();
@@ -415,6 +415,15 @@ const ProgresoEventoCard = ({ evento, router, currentUserId }) => {
             <Ionicons name="arrow-forward" size={18} color={COLORS.white} />
           </TouchableOpacity>
         )}
+        <TouchableOpacity
+          style={[styles.progCta, styles.progCtaGhost, { marginTop: 10 }]}
+          onPress={(e) => { e?.stopPropagation?.(); onVerAsistentes && onVerAsistentes(evento); }}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="people-outline" size={18} color={COLORS.primary} />
+          <Text style={[styles.progCtaText, { color: COLORS.primary }]}>Ver asistentes</Text>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+        </TouchableOpacity>
         {ctaSub ? <Text style={styles.progCtaSub}>{ctaSub}</Text> : null}
       </View>
     </View>
@@ -582,6 +591,9 @@ const HomeAcademicoScreen = () => {
   const [proximoEvento, setProximoEvento] = useState(null);
   const [puedeProgramar, setPuedeProgramar] = useState(false);
   const [rechazadosCount, setRechazadosCount] = useState(0);
+  const [asistentesEvento, setAsistentesEvento] = useState(null);
+  const [asistentesLoading, setAsistentesLoading] = useState(false);
+  const [asistentesVisible, setAsistentesVisible] = useState(false);
   const [eventosPorEstado, setEventosPorEstado] = useState(null);
   const [tendenciaMensual, setTendenciaMensual] = useState(null);
   const [estadosBarra, setEstadosBarra] = useState(null);
@@ -995,8 +1007,33 @@ const HomeAcademicoScreen = () => {
   const handleActionPress = (route) => {
     setIsDockExpanded(false);
     if (route) router.push(route);
-    else setToast({ type: 'info', title: 'En Desarrollo', message: 'Próximamente.' });
+    else setToast({ type: 'info', title: 'En Desarrollo', message: 'PrA3ximamente.' });
   };
+
+  const abrirAsistentesEvento = useCallback(async (evento) => {
+    const eventId = evento?.idevento || evento?.id;
+    if (!eventId) return;
+    setAsistentesVisible(true);
+    setAsistentesEvento({ nombre: evento?.nombreevento || 'Evento', estudiantes: [], total: 0 });
+    setAsistentesLoading(true);
+    try {
+      const token = await getTokenAsync();
+      const res = await axios.get(`${API_BASE_URL}/estudiantes/estudiantes-inscritos-evento/${eventId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+      });
+      const data = res.data || {};
+      setAsistentesEvento({
+        nombre: evento?.nombreevento || 'Evento',
+        estudiantes: Array.isArray(data.estudiantes) ? data.estudiantes : [],
+        total: typeof data.total === 'number' ? data.total : (Array.isArray(data.estudiantes) ? data.estudiantes.length : 0),
+      });
+    } catch (e) {
+      setAsistentesEvento({ nombre: evento?.nombreevento || 'Evento', estudiantes: [], total: 0, error: 'No se pudieron cargar los asistentes.' });
+    } finally {
+      setAsistentesLoading(false);
+    }
+  }, []);
 
   const handleLogout = async () => {
     const doLogout = async () => {
@@ -1053,7 +1090,7 @@ const adminActions = [
 
         {proximoEvento ? (
           <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
-            <ProgresoEventoCard evento={proximoEvento} router={router} currentUserId={chatUserId} />
+            <ProgresoEventoCard evento={proximoEvento} router={router} currentUserId={chatUserId} onVerAsistentes={abrirAsistentesEvento} />
           </View>
         ) : null}
 
@@ -1212,6 +1249,60 @@ const adminActions = [
           </View>
         </View>
       ) : null}
+
+      <Modal visible={asistentesVisible} transparent animationType="fade" onRequestClose={() => setAsistentesVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.modalTitle}>Alumnos asistentes</Text>
+                <Text style={styles.asistentesSubtitle} numberOfLines={2}>{asistentesEvento?.nombre || 'Evento'}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setAsistentesVisible(false)}>
+                <Ionicons name="close" size={24} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            {asistentesLoading ? (
+              <View style={styles.asistentesLoading}>
+                <ActivityIndicator size="large" color={COLORS.primary} />
+                <Text style={styles.loadingText}>Cargando asistentes...</Text>
+              </View>
+            ) : asistentesEvento?.error ? (
+              <View style={styles.emptyNotif}>
+                <Ionicons name="alert-circle-outline" size={40} color={COLORS.accent} />
+                <Text style={styles.emptyNotifText}>{asistentesEvento.error}</Text>
+              </View>
+            ) : (asistentesEvento?.estudiantes?.length || 0) === 0 ? (
+              <View style={styles.emptyNotif}>
+                <Ionicons name="people-outline" size={48} color={COLORS.textTertiary} />
+                <Text style={styles.emptyNotifText}>No hay alumnos inscritos en este evento.</Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.asistentesCountRow}>
+                  <Ionicons name="people" size={16} color={COLORS.primary} />
+                  <Text style={styles.asistentesCountText}>{asistentesEvento.total} inscrito{asistentesEvento.total === 1 ? '' : 's'}</Text>
+                </View>
+                <ScrollView style={{ maxHeight: 420 }}>
+                  {asistentesEvento.estudiantes.map((est, idx) => (
+                    <View key={String(est.idestudiante || idx)} style={styles.asistenteItem}>
+                      <View style={styles.asistenteAvatar}>
+                        <Text style={styles.asistenteAvatarText}>{String(est.nombre || 'A').trim().charAt(0).toUpperCase()}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.asistenteNombre} numberOfLines={1}>{est.nombre || 'Sin nombre'}</Text>
+                        <Text style={styles.asistenteMeta} numberOfLines={1}>
+                          {[est.carrera, est.codigoestudiante ? `Cód. ${est.codigoestudiante}` : null].filter(Boolean).join(' · ') || 'Sin datos académicos'}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </ScrollView>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       {showTelegramModal ? (
         <Modal
@@ -1707,6 +1798,19 @@ const styles = StyleSheet.create({
   notifSender: { fontSize: 13, color: COLORS.primary, marginBottom: 2 },
   notifMsg: { fontSize: 14, color: COLORS.textPrimary, marginBottom: 3 },
   notifTime: { fontSize: 12, color: COLORS.textTertiary },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
+  modalBox: { backgroundColor: COLORS.white, borderRadius: 18, padding: 18, maxHeight: '82%', elevation: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  modalTitle: { fontSize: 20, fontWeight: '700', color: COLORS.textPrimary },
+  asistentesSubtitle: { marginTop: 4, fontSize: 13, color: COLORS.textSecondary },
+  asistentesLoading: { alignItems: 'center', paddingVertical: 28 },
+  asistentesCountRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  asistentesCountText: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
+  asistenteItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  asistenteAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  asistenteAvatarText: { fontSize: 15, fontWeight: '700', color: COLORS.primary },
+  asistenteNombre: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
+  asistenteMeta: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
 
   telegramOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   telegramModal: { backgroundColor: COLORS.surface, borderRadius: 24, width: '100%', maxWidth: 500, maxHeight: '80%', overflow: 'hidden' },
