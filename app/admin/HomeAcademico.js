@@ -221,6 +221,19 @@ const BADGE_CONFIG = {
   vencido: { label: 'Vencido', color: COLORS.secondary },
 };
 
+const COUNT_STATE_ALIASES = {
+  proyectado: 'pendiente',
+  programado: 'aprobado',
+  ejecucion: 'aprobado',
+  encurso: 'aprobado',
+  finalizado: 'completado',
+};
+
+const normalizeCountState = (estado) => {
+  const key = String(estado || 'pendiente').toLowerCase();
+  return COUNT_STATE_ALIASES[key] || key;
+};
+
 const diasAntesEvento = (fechaStr) => {
   if (!fechaStr) return null;
   const s = String(fechaStr).slice(0, 10);
@@ -851,9 +864,9 @@ const HomeAcademicoScreen = () => {
         }
         if (d && typeof d === 'object') {
           const estadoSrc = d.estadoCounts && typeof d.estadoCounts === 'object' ? d.estadoCounts : d;
-          Object.keys(counts).forEach((k) => {
-            if (typeof estadoSrc[k] === 'number') counts[k] = estadoSrc[k];
-            else if (typeof d[k] === 'number') counts[k] = d[k];
+          Object.entries(estadoSrc).forEach(([estado, total]) => {
+            const k = normalizeCountState(estado);
+            if (Object.prototype.hasOwnProperty.call(counts, k) && typeof total === 'number') counts[k] = total;
           });
         }
       }
@@ -875,6 +888,7 @@ const HomeAcademicoScreen = () => {
       if (comiteRes.status === 'fulfilled' && comiteRes.value && comiteRes.value.data) {
         const d = comiteRes.value.data;
         events = safeArray(Array.isArray(d) ? d : d.events);
+        Object.keys(counts).forEach((k) => { counts[k] = 0; });
         const estadosActivos = ['aprobado', 'programado', 'ejecucion', 'encurso'];
         const esEstadoActivo = (ev) => estadosActivos.includes(String(ev.estado || '').toLowerCase());
         const activos = events
@@ -890,8 +904,8 @@ const HomeAcademicoScreen = () => {
         setRechazadosCount(events.filter((ev) => String(ev.estado || '').toLowerCase() === 'rechazado').length);
         setPuedeProgramar(events.some((ev) => String(ev.academico?.id) === String(currentUserId)));
         events.forEach((ev) => {
-          const k = String(ev.estado || 'pendiente').toLowerCase();
-          if (counts[k] !== undefined) counts[k] += 1;
+          const k = normalizeCountState(ev.estado);
+          if (Object.prototype.hasOwnProperty.call(counts, k)) counts[k] += 1;
         });
       }
 

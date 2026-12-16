@@ -152,6 +152,9 @@ const PerfilEstudianteScreen = () => {
   const [saving, setSaving] = useState(false);
   const [showTelegramModal, setShowTelegramModal] = useState(false);
   const [telegramUnlinking, setTelegramUnlinking] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   
   const [formData, setFormData] = useState({
     codigoestudiante: '',
@@ -246,7 +249,7 @@ const telegramData = {
 
   const handleSaveProfile = async () => {
     if (!formData.codigoestudiante || !formData.semestre) {
-      Alert.alert('Campos requeridos', 'El código de estudiante y el semestre son obligatorios.');
+      Alert.alert('Campos requeridos', 'El codigo de estudiante y el semestre son obligatorios.');
       return;
     }
 
@@ -263,7 +266,7 @@ const telegramData = {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      Alert.alert('✅ Éxito', 'Perfil actualizado correctamente');
+      Alert.alert('Exito', 'Perfil actualizado correctamente');
       setShowEditModal(false);
       fetchPerfil();
       
@@ -272,6 +275,41 @@ const telegramData = {
       Alert.alert('Error', err.response?.data?.message || 'No se pudo actualizar el perfil.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    const { currentPassword, newPassword, confirmPassword } = passwordForm;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert('Campos requeridos', 'Completa todos los campos de contraseña.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert('Contraseña corta', 'La nueva contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert('No coincide', 'La confirmación no coincide con la nueva contraseña.');
+      return;
+    }
+    if (currentPassword === newPassword) {
+      Alert.alert('Contraseña inválida', 'La nueva contraseña debe ser diferente a la actual.');
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const token = await getToken();
+      await axios.put(`${API_BASE_URL}/users/me/password`, { currentPassword, newPassword }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setShowPasswordModal(false);
+      Alert.alert('Listo', 'Contraseña actualizada correctamente.');
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.message || 'No se pudo cambiar la contraseña.');
+    } finally {
+      setSavingPassword(false);
     }
   };
 
@@ -343,6 +381,11 @@ const telegramData = {
             <TouchableOpacity style={styles.editBtn} onPress={handleEditPress}>
               <Ionicons name="create-outline" size={18} color={COLORS.white} />
               <Text style={styles.editBtnText}>Editar Perfil</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.passwordBtn} onPress={() => setShowPasswordModal(true)}>
+              <Ionicons name="lock-closed-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.passwordBtnText}>Cambiar contraseña</Text>
             </TouchableOpacity>
           </>
         )}
@@ -440,6 +483,47 @@ const telegramData = {
           </TouchableWithoutFeedback>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal visible={showPasswordModal} animationType="slide" transparent={true} onRequestClose={() => setShowPasswordModal(false)} accessibilityViewIsModal={true}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+          <TouchableWithoutFeedback onPress={() => !savingPassword && setShowPasswordModal(false)}>
+            <View style={styles.modalOverlay}>
+              <TouchableWithoutFeedback>
+                <View style={styles.modalContent}>
+                  <View style={styles.modalHeader}>
+                    <Text style={styles.modalTitle}>Cambiar contraseña</Text>
+                    <TouchableOpacity onPress={() => !savingPassword && setShowPasswordModal(false)} disabled={savingPassword} accessibilityLabel="Cerrar" accessibilityRole="button">
+                      <Ionicons name="close" size={24} color={COLORS.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                  <ScrollView style={styles.modalBody}>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Contraseña actual *</Text>
+                      <TextInput style={styles.input} value={passwordForm.currentPassword} onChangeText={(text) => setPasswordForm({ ...passwordForm, currentPassword: text })} placeholder="Tu contraseña actual" placeholderTextColor={COLORS.textSecondary} secureTextEntry autoCapitalize="none" editable={!savingPassword} />
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Nueva contraseña *</Text>
+                      <TextInput style={styles.input} value={passwordForm.newPassword} onChangeText={(text) => setPasswordForm({ ...passwordForm, newPassword: text })} placeholder="Mínimo 6 caracteres" placeholderTextColor={COLORS.textSecondary} secureTextEntry autoCapitalize="none" editable={!savingPassword} />
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Confirmar contraseña *</Text>
+                      <TextInput style={styles.input} value={passwordForm.confirmPassword} onChangeText={(text) => setPasswordForm({ ...passwordForm, confirmPassword: text })} placeholder="Repite la nueva contraseña" placeholderTextColor={COLORS.textSecondary} secureTextEntry autoCapitalize="none" editable={!savingPassword} />
+                    </View>
+                  </ScrollView>
+                  <View style={styles.modalFooter}>
+                    <TouchableOpacity style={[styles.cancelBtn, savingPassword && styles.btnDisabled]} onPress={() => setShowPasswordModal(false)} disabled={savingPassword}>
+                      <Text style={styles.cancelBtnText}>Cancelar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.saveBtn, savingPassword && styles.btnDisabled]} onPress={handleChangePassword} disabled={savingPassword}>
+                      {savingPassword ? <ActivityIndicator size="small" color={COLORS.white} /> : (<><Ionicons name="shield-checkmark-outline" size={18} color={COLORS.white} /><Text style={styles.saveBtnText}>Actualizar</Text></>)}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          </TouchableWithoutFeedback>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 };
@@ -489,6 +573,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3, shadowRadius: 6, elevation: 4 
   },
   editBtnText: { color: COLORS.white, fontSize: 16, fontWeight: '700' },
+  passwordBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: COLORS.surface, paddingVertical: 14, borderRadius: 12, marginTop: 12,
+    borderWidth: 1, borderColor: COLORS.primary
+  },
+  passwordBtnText: { color: COLORS.primary, fontSize: 16, fontWeight: '700' },
   
   // Telegram Modal Styles
   telegramModalOverlay: {

@@ -10,7 +10,8 @@ import {
   ScrollView,
   Platform,
   Switch,
-  StatusBar
+  StatusBar,
+  TextInput
 } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,6 +48,8 @@ const SettingsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [savingTheme, setSavingTheme] = useState(false);
   const [savingColor, setSavingColor] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [user, setUser] = useState({ 
     id: null, nombre: '', apellidopat: '', apellidomat: '', email: '', role: '', facultad: '', theme: 'light', color_acento: '#C44200'
   });
@@ -141,15 +144,56 @@ const SettingsScreen = () => {
         { color_acento: newColor },
         { headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } }
       );
-      console.log(`✅ Color de acento '${newColor}' guardado en el backend`);
+      console.log(`�o. Color de acento '${newColor}' guardado en el backend`);
     } catch (error) {
-      console.error("❌ Error al guardar el color:", error);
+      console.error("�?O Error al guardar el color:", error);
       Alert.alert('Error', 'No se pudo guardar tu color preferido');
-      // Revertir si falló
+      // Revertir si fallA3
       setGlobalAccentColor(previousColor);
       setUser(prev => ({ ...prev, color_acento: previousColor }));
     } finally {
       setSavingColor(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    const { currentPassword, newPassword, confirmPassword } = passwordForm;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert('Campos requeridos', 'Completa todos los campos de contraseña.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert('Contraseña corta', 'La nueva contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert('No coincide', 'La confirmación no coincide con la nueva contraseña.');
+      return;
+    }
+    if (currentPassword === newPassword) {
+      Alert.alert('Contraseña inválida', 'La nueva contraseña debe ser diferente a la actual.');
+      return;
+    }
+
+    try {
+      setSavingPassword(true);
+      const token = await getTokenAsync();
+      if (!token) {
+        Alert.alert('Sesión expirada', 'Vuelve a iniciar sesión.');
+        router.replace('/LoginAdmin');
+        return;
+      }
+      await axios.put(
+        `${API_BASE_URL}/users/me/password`,
+        { currentPassword, newPassword },
+        { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } }
+      );
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      Alert.alert('Listo', 'Contraseña actualizada correctamente.');
+    } catch (error) {
+      Alert.alert('Error', error.response?.data?.message || 'No se pudo cambiar la contraseña.');
+    } finally {
+      setSavingPassword(false);
     }
   };
 
@@ -337,7 +381,69 @@ const SettingsScreen = () => {
             )}
           </View>
 
-          
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Seguridad</Text>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Contraseña actual</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={styles.inputField}
+                  value={passwordForm.currentPassword}
+                  onChangeText={(v) => setPasswordForm((p) => ({ ...p, currentPassword: v }))}
+                  placeholder="Ingresa tu contraseña actual"
+                  placeholderTextColor={colors.textTertiary}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Nueva contraseña</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons name="key-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={styles.inputField}
+                  value={passwordForm.newPassword}
+                  onChangeText={(v) => setPasswordForm((p) => ({ ...p, newPassword: v }))}
+                  placeholder="Mínimo 6 caracteres"
+                  placeholderTextColor={colors.textTertiary}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Confirmar nueva contraseña</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons name="checkmark-circle-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={styles.inputField}
+                  value={passwordForm.confirmPassword}
+                  onChangeText={(v) => setPasswordForm((p) => ({ ...p, confirmPassword: v }))}
+                  placeholder="Repite la nueva contraseña"
+                  placeholderTextColor={colors.textTertiary}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={handleChangePassword}
+              style={[styles.editProfileButton, savingPassword && { opacity: 0.7 }]}
+              activeOpacity={0.7}
+              disabled={savingPassword}
+            >
+              {savingPassword ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Ionicons name="shield-checkmark-outline" size={20} color={colors.onPrimary} />
+              )}
+              <Text style={[styles.editProfileButtonText, { color: colors.onPrimary }]}>
+                {savingPassword ? 'Actualizando...' : 'Cambiar contraseña'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <View style={styles.actions}>
             <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
@@ -393,6 +499,7 @@ const createStyles = (colors) => StyleSheet.create({
     height: 50,
   },
   inputText: { flex: 1, fontSize: 16, color: colors.textPrimary, marginLeft: 10 },
+  inputField: { flex: 1, fontSize: 16, color: colors.textPrimary, marginLeft: 10, paddingVertical: 0 },
   hintText: { fontSize: 12, color: colors.textTertiary, marginTop: 2 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 },
   switchLabel: { flex: 1 },

@@ -61,11 +61,11 @@ const fmtLocalDate = (d) => {
 };
 
 const fmtBs = (n) => {
-  if (n === null || n === undefined || isNaN(n)) return '–';
+  if (n === null || n === undefined || isNaN(n)) return '';
   return `Bs ${Number(n).toLocaleString('es-BO', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
 };
 const fmtNum = (n) => {
-  if (n === null || n === undefined) return '–';
+  if (n === null || n === undefined) return '';
   return Number(n).toLocaleString('es-BO');
 };
 const capStr = (s) => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
@@ -87,7 +87,7 @@ const estadoBadgeStyles = {
 };
 const estadoBadgeFallback = { bg: '#D1D5DB', text: '#64748B' };
 
-// ── Barra horizontal reutilizable (rankings) ─────────────────
+//  Barra horizontal reutilizable (rankings) 
 const RankBar = ({ rows }) => {
   if (!rows || !rows.length) {
     return <Text style={styles.emptyNote}>Sin datos para este rango.</Text>;
@@ -169,8 +169,8 @@ const EstadoBadge = ({ estado }) => {
   );
 };
 
-// ── Gráfico de línea + área propio (evita el LineChart de chart-kit, que no
-//    dibuja la línea en web) ─────────────────────────────────────────────────
+//  Gráfico de línea + área propio (evita el LineChart de chart-kit, que no
+//    dibuja la línea en web) 
 const TrendLine = ({ labels = [], months = [], values = [], valuesYoy = null, width, height = 230, color = '#3B82F6', onPoint }) => {
   const n = Math.min(labels.length, values.length);
   if (!n) return null;
@@ -251,8 +251,8 @@ const TrendLine = ({ labels = [], months = [], values = [], valuesYoy = null, wi
   );
 };
 
-// ── Gráfico de barras propio (evita el BarChart de chart-kit, que sale en
-//    fondo oscuro en web) ──────────────────────────────────────────────────
+//  Gráfico de barras propio (evita el BarChart de chart-kit, que sale en
+//    fondo oscuro en web) 
 const MiniBarChart = ({ labels = [], values = [], width, height = 220, color = COLORS.primary, onBar }) => {
   const n = Math.min(labels.length, values.length);
   if (!n) return null;
@@ -326,7 +326,7 @@ const MiniBarChart = ({ labels = [], values = [], width, height = 220, color = C
   );
 };
 
-// ── Constructor de reportes HTML (período y anual) ─────────────
+//  Constructor de reportes HTML (período y anual) 
 const buildReporteHtml = ({ recursos, inscripciones, operacionales, economicos, tipos, mensual, gestion, contexto, rangoTxt, titulo, anio, tipo }) => {
   const r = recursos || {};
   const eco = (economicos && economicos.resumen) || null;
@@ -348,10 +348,10 @@ const buildReporteHtml = ({ recursos, inscripciones, operacionales, economicos, 
     const col = estadoBadgeStyles[e] || estadoBadgeFallback;
     const asis = asisMap[String(ev.id)] || null;
     const eje = ejeMap[String(ev.id)] || null;
-    const asisTxt = asis && asis.tasa !== null && asis.tasa !== undefined ? `${asis.tasa}%` : '–';
-    const ejeTxt = eje && eje.porcentaje !== null && eje.porcentaje !== undefined ? `${eje.porcentaje}%` : '–';
+    const asisTxt = asis && asis.tasa !== null && asis.tasa !== undefined ? `${asis.tasa}%` : '';
+    const ejeTxt = eje && eje.porcentaje !== null && eje.porcentaje !== undefined ? `${eje.porcentaje}%` : '';
     return `<tr><td style="padding:8px;border:1px solid #E6E9EF;font-size:12px;font-weight:600;">${h(ev.nombreEvento || ev.nombre)}</td>` +
-      `<td style="padding:8px;border:1px solid #E6E9EF;font-size:12px;">${ev.fecha ? String(ev.fecha).slice(0, 10) : '–'}</td>` +
+      `<td style="padding:8px;border:1px solid #E6E9EF;font-size:12px;">${ev.fecha ? String(ev.fecha).slice(0, 10) : ''}</td>` +
       `<td style="padding:8px;border:1px solid #E6E9EF;font-size:12px;">${h(ev.lugarevento || ev.lugar)}</td>` +
       `<td style="padding:8px;border:1px solid #E6E9EF;font-size:12px;">${h(ev.solicitante)}</td>` +
       `<td style="padding:8px;border:1px solid #E6E9EF;font-size:12px;text-align:center;">${fmtNum(ev.totalRecursos !== undefined ? ev.totalRecursos : ev.recursos)}</td>` +
@@ -452,10 +452,10 @@ const buildReporteHtml = ({ recursos, inscripciones, operacionales, economicos, 
   const gestionHtml = hayGestion ? `
     <div class="section-h">Indicadores de gestión</div>
     <div class="stats-grid">
-      <div class="stat-card" style="border-left-color:#8b5cf6"><div class="stat-label">Asistencia</div><div class="stat-value" style="color:#8b5cf6">${g.tasaAsistencia !== null && g.tasaAsistencia !== undefined ? g.tasaAsistencia + '%' : '–'}</div><div style="font-size:10px;color:#64748b;">${fmtNum(g.asistentes)} de ${fmtNum(g.inscritos)} inscritos</div></div>
-      <div class="stat-card" style="border-left-color:#3B82F6"><div class="stat-label">Días hasta aprobación</div><div class="stat-value" style="color:#1d4ed8">${g.diasPromedioAprobacion !== null && g.diasPromedioAprobacion !== undefined ? g.diasPromedioAprobacion + ' d' : '–'}</div><div style="font-size:10px;color:#64748b;">promedio del período</div></div>
-      <div class="stat-card" style="border-left-color:#C44200"><div class="stat-label">Ejecución presupuesto</div><div class="stat-value" style="color:#C44200">${g.ejecucionPresupuestaria?.porcentaje !== null && g.ejecucionPresupuestaria?.porcentaje !== undefined ? g.ejecucionPresupuestaria.porcentaje + '%' : '–'}</div><div style="font-size:10px;color:#64748b;">Egresos reales Bs ${fmtNum(g.ejecucionPresupuestaria?.real_egresos || 0)}</div></div>
-      <div class="stat-card" style="border-left-color:#f59e0b"><div class="stat-label">Aceptación por facultad</div><div class="stat-value" style="color:#f59e0b">${tasaAceptGlobal !== null ? tasaAceptGlobal + '%' : '–'}</div><div style="font-size:10px;color:#64748b;">${fmtNum(g.aprobados)} aprobados de ${fmtNum(g.totalEventos)} eventos</div></div>
+      <div class="stat-card" style="border-left-color:#8b5cf6"><div class="stat-label">Asistencia</div><div class="stat-value" style="color:#8b5cf6">${g.tasaAsistencia !== null && g.tasaAsistencia !== undefined ? g.tasaAsistencia + '%' : ''}</div><div style="font-size:10px;color:#64748b;">${fmtNum(g.asistentes)} de ${fmtNum(g.inscritos)} inscritos</div></div>
+      <div class="stat-card" style="border-left-color:#3B82F6"><div class="stat-label">Días hasta aprobación</div><div class="stat-value" style="color:#1d4ed8">${g.diasPromedioAprobacion !== null && g.diasPromedioAprobacion !== undefined ? g.diasPromedioAprobacion + ' d' : ''}</div><div style="font-size:10px;color:#64748b;">promedio del período</div></div>
+      <div class="stat-card" style="border-left-color:#C44200"><div class="stat-label">Ejecución presupuesto</div><div class="stat-value" style="color:#C44200">${g.ejecucionPresupuestaria?.porcentaje !== null && g.ejecucionPresupuestaria?.porcentaje !== undefined ? g.ejecucionPresupuestaria.porcentaje + '%' : ''}</div><div style="font-size:10px;color:#64748b;">Egresos reales Bs ${fmtNum(g.ejecucionPresupuestaria?.real_egresos || 0)}</div></div>
+      <div class="stat-card" style="border-left-color:#f59e0b"><div class="stat-label">Aceptación por facultad</div><div class="stat-value" style="color:#f59e0b">${tasaAceptGlobal !== null ? tasaAceptGlobal + '%' : ''}</div><div style="font-size:10px;color:#64748b;">${fmtNum(g.aprobados)} aprobados de ${fmtNum(g.totalEventos)} eventos</div></div>
     </div>
     <div class="section-h">Top solicitantes</div>
     <table class="main-table"><thead><tr><th style="text-align:left;">Solicitante</th><th style="width:18%;text-align:center;">Eventos</th><th style="width:22%;text-align:center;">Aprobados</th></tr></thead><tbody>${solRows || '<tr><td colspan="3" style="padding:12px;color:#94A3B8;text-align:center;">Sin datos</td></tr>'}</tbody></table>` : '';
@@ -531,7 +531,7 @@ const buildReporteHtml = ({ recursos, inscripciones, operacionales, economicos, 
     .print-fab:hover{background:#a83700}
     @media print{.cover{background:#E95A0C}.wrap{box-shadow:none}body{background:#fff}.print-fab{display:none !important}}
   </style></head><body>
-  <button class="print-fab" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  <button class="print-fab" onclick="window.print()"> Imprimir / Guardar PDF</button>
   <div class="wrap">
   <div class="cover">
     <div class="uft-logo">
@@ -541,10 +541,10 @@ const buildReporteHtml = ({ recursos, inscripciones, operacionales, economicos, 
     <div class="reporte-kicker">Informe de Gestión</div>
     <h1>${titulo}</h1>
     <div class="cover-meta">
-      <div class="meta-chip">📅 ${rangoTxt}</div>
-      <div class="meta-chip">🗂 ${fmtNum(r.totalSolicitudes)} solicitudes</div>
-      ${tipo === 'anual' && anio ? `<div class="meta-chip">🗓 Año ${anio}</div>` : ''}
-      ${contexto ? `<div class="meta-chip">🎯 ${contexto}</div>` : ''}
+      <div class="meta-chip"> ${rangoTxt}</div>
+      <div class="meta-chip"> ${fmtNum(r.totalSolicitudes)} solicitudes</div>
+      ${tipo === 'anual' && anio ? `<div class="meta-chip"> Año ${anio}</div>` : ''}
+      ${contexto ? `<div class="meta-chip"> ${contexto}</div>` : ''}
     </div>
     <div class="accent-bar"></div>
   </div>
@@ -839,7 +839,7 @@ const ReportesAvanzadosScreen = () => {
     return Math.round(((v - pv) / pv) * 100);
   };
 
-  // ── Derivados para gráficos ──────────────────────────────
+  //  Derivados para gráficos 
   const kpis = useMemo(() => {
     const r = repRecursos || {};
     const g = repGestion || null;
@@ -859,9 +859,9 @@ const ReportesAvanzadosScreen = () => {
       { label: 'Pendientes', value: fmtNum(r.pendientes), icon: 'time-outline', color: COLORS.warning, sub: 'en revisión', onPress: onEstado('pendiente'), active: estadoFiltro === 'pendiente' },
       { label: 'Rechazados', value: fmtNum((r.rechazadas || 0) + (r.canceladas || 0)), icon: 'close-circle-outline', color: COLORS.error, sub: 'rechazados + cancelados', onPress: onEstado('rechazado'), active: estadoFiltro === 'rechazado' },
       { label: 'Inscritos', value: fmtNum(repInscripciones?.total), icon: 'person-add-outline', color: COLORS.purple, sub: 'participantes', delta: d(repInscripciones?.total || 0, PV?.inscritos), deltaTxt: dtxt },
-      { label: 'Balance real', value: bal === null || bal === undefined ? '–' : fmtBs(bal), icon: 'wallet-outline', color: bal >= 0 ? COLORS.success : COLORS.error, sub: 'informes de cierre' },
-      { label: 'Asistencia', value: g?.tasaAsistencia !== null && g?.tasaAsistencia !== undefined ? g.tasaAsistencia + '%' : '–', icon: 'location-outline', color: COLORS.success, sub: g ? `${fmtNum(g.asistentes)} de ${fmtNum(g.inscritos)} inscritos` : 'sin informes', delta: d(g?.tasaAsistencia, PVg?.tasaAsistencia), deltaTxt: dtxt },
-      { label: 'Ejecución presupuesto', value: g?.ejecucionPresupuestaria?.porcentaje !== null && g?.ejecucionPresupuestaria?.porcentaje !== undefined ? g.ejecucionPresupuestaria.porcentaje + '%' : '–', icon: 'pie-chart-outline', color: COLORS.primary, sub: g ? `Egresos reales: ${fmtBs(g.ejecucionPresupuestaria?.real_egresos || 0)}` : 'sin presupuesto', delta: d(g?.ejecucionPresupuestaria?.porcentaje, PVg?.ejecucion), deltaTxt: dtxt },
+      { label: 'Balance real', value: bal === null || bal === undefined ? '' : fmtBs(bal), icon: 'wallet-outline', color: bal >= 0 ? COLORS.success : COLORS.error, sub: 'informes de cierre' },
+      { label: 'Asistencia', value: g?.tasaAsistencia !== null && g?.tasaAsistencia !== undefined ? g.tasaAsistencia + '%' : '', icon: 'location-outline', color: COLORS.success, sub: g ? `${fmtNum(g.asistentes)} de ${fmtNum(g.inscritos)} inscritos` : 'sin informes', delta: d(g?.tasaAsistencia, PVg?.tasaAsistencia), deltaTxt: dtxt },
+      { label: 'Ejecución presupuesto', value: g?.ejecucionPresupuestaria?.porcentaje !== null && g?.ejecucionPresupuestaria?.porcentaje !== undefined ? g.ejecucionPresupuestaria.porcentaje + '%' : '', icon: 'pie-chart-outline', color: COLORS.primary, sub: g ? `Egresos reales: ${fmtBs(g.ejecucionPresupuestaria?.real_egresos || 0)}` : 'sin presupuesto', delta: d(g?.ejecucionPresupuestaria?.porcentaje, PVg?.ejecucion), deltaTxt: dtxt },
     ];
   }, [repRecursos, repInscripciones, repEconomicos, repGestion, prevData, estadoFiltro, comparacionTipo, deltaPct]);
 
@@ -980,7 +980,7 @@ const ReportesAvanzadosScreen = () => {
     });
   }, [repRecursos, repEconomicos, repGestion]);
 
-  // ── Exportación CSV ─────────────────────────────────────
+  //  Exportación CSV 
   const exportarCSV = async () => {
     try {
       if (!tablaEventos.length) { showError('No hay eventos para exportar.'); return; }
@@ -1019,7 +1019,7 @@ const ReportesAvanzadosScreen = () => {
     }
   };
 
-  // ── Contexto de filtros activos (para reportes) ─────────
+  //  Contexto de filtros activos (para reportes) 
   const contextoFiltros = () => {
     const parts = [];
     if (!esAcademico && academicoFiltro) {
@@ -1037,7 +1037,7 @@ const ReportesAvanzadosScreen = () => {
     return parts.join(' · ') || null;
   };
 
-  // ── Exportación PDF (resumen de la vista filtrada actual) ────────
+  //  Exportación PDF (resumen de la vista filtrada actual) 
   const generarPDF = async () => {
     try {
       const rangoTxt = (reporteDesde || reporteHasta)
@@ -1063,7 +1063,7 @@ const ReportesAvanzadosScreen = () => {
     }
   };
 
-  // ── Reporte anual completo ──────────────────────────────
+  //  Reporte anual completo 
   const generarReporteAnual = async (anio) => {
     setAnioModalAbierto(false);
     setGenerando(true);
@@ -1099,7 +1099,7 @@ const ReportesAvanzadosScreen = () => {
     }
   };
 
-  // ── Reporte mensual (PDF) ─────────────────────────────
+  //  Reporte mensual (PDF) 
   const generarReporteMensual = async (mesKey) => {
     setMesModalAbierto(false);
     setGenerando(true);
@@ -1134,7 +1134,7 @@ const ReportesAvanzadosScreen = () => {
     }
   };
 
-  // ── Exportar a Excel (.xls) ───────────────────────────
+  //  Exportar a Excel (.xls) 
   const exportarExcel = async () => {
     setMenuExportAbierto(false);
     try {
@@ -1203,7 +1203,7 @@ const ReportesAvanzadosScreen = () => {
     return lista;
   }, []);
 
-  // ── Filtros de búsqueda y estado aplicados a las listas ──
+  //  Filtros de búsqueda y estado aplicados a las listas 
   const coincideEstado = (est) => {
     const e = String(est || '').toLowerCase();
     if (!estadoFiltro) return true;
@@ -1234,12 +1234,12 @@ const ReportesAvanzadosScreen = () => {
   };
 
   const fechaTxt = (v) => {
-    if (!v) return '–';
+    if (!v) return '';
     const d = new Date(String(v).slice(0, 10) + 'T00:00:00');
     return isNaN(d.getTime()) ? String(v).slice(0, 10) : d.toLocaleDateString('es-BO');
   };
 
-  // ── Render ─────────────────────────────────────────────
+  //  Render 
   return (
     <View style={styles.container}>
       <View style={styles.topHeader}>
@@ -1501,7 +1501,7 @@ const ReportesAvanzadosScreen = () => {
             {generando ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16 }}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
-                <Text style={styles.modalSub}>Generando reporte anual…</Text>
+                <Text style={styles.modalSub}>Generando reporte anual</Text>
               </View>
             ) : (
               <TouchableOpacity style={styles.modalBtnCancel} onPress={() => setAnioModalAbierto(false)}>
@@ -1597,7 +1597,7 @@ const ReportesAvanzadosScreen = () => {
             {generando ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16 }}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
-                <Text style={styles.modalSub}>Generando reporte mensual…</Text>
+                <Text style={styles.modalSub}>Generando reporte mensual</Text>
               </View>
             ) : (
               <TouchableOpacity style={styles.modalBtnCancel} onPress={() => setMesModalAbierto(false)}>
@@ -1618,7 +1618,7 @@ const ReportesAvanzadosScreen = () => {
         {loading ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" color={COLORS.primary} />
-            <Text style={styles.loadingText}>Cargando reportes…</Text>
+            <Text style={styles.loadingText}>Cargando reportes</Text>
           </View>
         ) : error ? (
           <View style={styles.centered}>
@@ -1842,7 +1842,7 @@ const ReportesAvanzadosScreen = () => {
                 <Ionicons name="search" size={16} color={COLORS.textTertiary} />
                 <TextInput
                   style={styles.searchInput}
-                  placeholder="Buscar por evento o solicitante…"
+                  placeholder="Buscar por evento o solicitante"
                   placeholderTextColor={COLORS.textTertiary}
                   value={busqueda}
                   onChangeText={setBusqueda}
@@ -1891,7 +1891,7 @@ const ReportesAvanzadosScreen = () => {
                             </View>
                             <View style={styles.mobileEventMetaItem}>
                               <Ionicons name="person-outline" size={12} color={COLORS.textTertiary} />
-                              <Text style={[styles.mobileEventMetaText, { flexShrink: 1 }]} numberOfLines={1}>{r.solicitante || '–'}</Text>
+                              <Text style={[styles.mobileEventMetaText, { flexShrink: 1 }]} numberOfLines={1}>{r.solicitante || ''}</Text>
                             </View>
                           </View>
                           <View style={styles.mobileEventFoot}>
@@ -1919,7 +1919,7 @@ const ReportesAvanzadosScreen = () => {
                           <TouchableOpacity key={`${i}-${r.id || r.nombre}`} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]} onPress={() => irDetalleEvento(r.id)} activeOpacity={0.6}>
                             <Text style={[styles.tCell, styles.tColEvento, { fontWeight: '600' }]} numberOfLines={1}>{r.nombre || 'Sin nombre'}</Text>
                             <Text style={[styles.tCell, styles.tColFecha]} numberOfLines={1}>{fechaTxt(r.fecha)}</Text>
-                            <Text style={[styles.tCell, styles.tColSolicitante, { color: COLORS.textSecondary }]} numberOfLines={1}>{r.solicitante || '–'}</Text>
+                            <Text style={[styles.tCell, styles.tColSolicitante, { color: COLORS.textSecondary }]} numberOfLines={1}>{r.solicitante || ''}</Text>
                             <Text style={[styles.tCell, styles.tColRecursos, { textAlign: 'right' }]} numberOfLines={1}>{fmtNum(r.recursos)}</Text>
                             <View style={[styles.tCell, styles.tColEstado, { alignItems: 'center' }]}><EstadoBadge estado={r.estado} /></View>
                             <View style={[styles.tCell, styles.tColVer, { alignItems: 'center' }]}>
@@ -1944,7 +1944,7 @@ const ReportesAvanzadosScreen = () => {
               <SectionHeader
                 icon="pulse-outline"
                 title="Métricas del período"
-                subtitle={drillMes ? `Filtrado a ${MONTH_NAMES_FULL[parseInt(drillMes.slice(5, 7), 10) - 1]} ${drillMes.slice(0, 4)}` : (reporteDesde || reporteHasta ? `${reporteDesde || '…'} → ${reporteHasta || 'hoy'}` : 'Sin filtro')}
+                subtitle={drillMes ? `Filtrado a ${MONTH_NAMES_FULL[parseInt(drillMes.slice(5, 7), 10) - 1]} ${drillMes.slice(0, 4)}` : (reporteDesde || reporteHasta ? `${reporteDesde || ''}  ${reporteHasta || 'hoy'}` : 'Sin filtro')}
                 action={
                   drillMes ? (
                     <TouchableOpacity style={styles.exportBtn} onPress={limpiarDrill} accessibilityRole="button" accessibilityLabel="Quitar filtro de mes">

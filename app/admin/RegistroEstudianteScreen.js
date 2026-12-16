@@ -51,7 +51,6 @@ const Toast = ({ visible, message }) => {
 
 const CrearUsuarioEstudiante = () => {
   const router = useRouter();
-  const role = 'student';
 
   const [facultadSeleccionada, setFacultadSeleccionada] = useState(null); 
   const [openFacultad, setOpenFacultad] = useState(false);
@@ -116,88 +115,67 @@ const CrearUsuarioEstudiante = () => {
   const totalSteps = 3;
   
   const getToken = async () => {
-     const TOKEN_KEY = 'adminAuthToken';
-  try {
-     if (Platform.OS === 'web') {
-      console.log('🔍 Claves en sessionStorage:', Object.keys(sessionStorage));
-      console.log('🔍 adminAuthToken existe:', !!sessionStorage.getItem('adminAuthToken'));
-      console.log('🔍 studentAuthToken existe:', !!sessionStorage.getItem('studentAuthToken'));
-    } else {
-      const allKeys = await SecureStore.getItemAsync('debug_keys');
-      console.log('🔍 Claves conocidas:', allKeys);
-    }
-    let usuarioStr = null;
-    if (Platform.OS === 'web') {
-      usuarioStr = sessionStorage.getItem('usuario');
-    } else {
-      usuarioStr = await AsyncStorage.getItem('usuario');
-    }
+    try {
+      let usuarioStr = null;
+      if (Platform.OS === 'web') {
+        usuarioStr = sessionStorage.getItem('usuario');
+      } else {
+        usuarioStr = await AsyncStorage.getItem('usuario');
+      }
 
-    if (!usuarioStr) {
-      console.error('❌ No se encontró información de usuario');
+      // Registro público (desde Login): no hay sesión, continuar sin token.
+      if (!usuarioStr) {
+        return null;
+      }
+
+      const usuario = JSON.parse(usuarioStr);
+      let tokenKey;
+      switch (usuario.role) {
+        case 'admin':
+        case 'academico':
+        case 'daf':
+          tokenKey = 'adminAuthToken';
+          break;
+        case 'student':
+          tokenKey = 'studentAuthToken';
+          break;
+        case 'comunicacion':
+          tokenKey = 'comunicacionAuthToken';
+          break;
+        case 'TI':
+          tokenKey = 'tiAuthToken';
+          break;
+        case 'recursos':
+          tokenKey = 'recursosAuthToken';
+          break;
+        case 'Admisiones':
+          tokenKey = 'admisionesAuthToken';
+          break;
+        case 'Serv. Estudiatil':
+          tokenKey = 'serviciosEstudiantilesAuthToken';
+          break;
+        default:
+          tokenKey = 'authToken';
+      }
+
+      if (Platform.OS === 'web') {
+        return sessionStorage.getItem(tokenKey);
+      }
+      return await SecureStore.getItemAsync(tokenKey);
+    } catch (error) {
+      console.error('Error obteniendo token:', error);
       return null;
     }
-
-    const usuario = JSON.parse(usuarioStr);
-    console.log('👤 Usuario actual:', usuario.role);
-
-    // 2. Determinar la clave del token según el rol
-    let TOKEN_KEY;
-    switch (usuario.role) {
-      case 'admin':
-      case 'academico':
-      case 'daf':
-        TOKEN_KEY = 'adminAuthToken';
-        break;
-      case 'student':
-        TOKEN_KEY = 'studentAuthToken';
-        break;
-      case 'comunicacion':
-        TOKEN_KEY = 'comunicacionAuthToken';
-        break;
-      case 'TI':
-        TOKEN_KEY = 'tiAuthToken';
-        break;
-      case 'recursos':
-        TOKEN_KEY = 'recursosAuthToken';
-        break;
-      case 'Admisiones':
-        TOKEN_KEY = 'admisionesAuthToken';
-        break;
-      case 'Serv. Estudiatil':
-        TOKEN_KEY = 'serviciosEstudiantilesAuthToken';
-        break;
-      default:
-        console.warn('⚠️ Rol no reconocido:', usuario.role);
-        TOKEN_KEY = 'authToken';
-    }
-
-    // 3. Obtener el token con la clave correcta
-    let token = null;
-    if (Platform.OS === 'web') {
-      token = sessionStorage.getItem(TOKEN_KEY);
-    } else {
-      token = await SecureStore.getItemAsync(TOKEN_KEY);
-    }
-
-    console.log('🔑 Token obtenido:', token ? `Existe (${TOKEN_KEY})` : 'NO EXISTE');
-
-    return token;
-  } catch (error) {
-    console.error('❌ Error obteniendo token:', error);
-    return null;
-  }
-};
+  };
 
 const handleAuthError = () => {
   Alert.alert(
-    'Sesión Expirada',
-    'Tu sesión ha expirado o no tienes permisos. Por favor, inicia sesión nuevamente.',
+    'Sesión expirada',
+    'Tu sesión expiró o no tienes permisos. Inicia sesión nuevamente.',
     [
-      { 
-        text: 'Iniciar Sesión', 
+      {
+        text: 'Iniciar sesión',
         onPress: async () => {
-          // Limpiar token antes de redirigir
           try {
             if (Platform.OS === 'web') {
               sessionStorage.removeItem('studentAuthToken');
@@ -209,9 +187,9 @@ const handleAuthError = () => {
           } catch (e) {
             console.error('Error limpiando storage:', e);
           }
-          router.replace('/LoginAdmin');
-        }
-      }
+          router.replace('/(tabs)/Login');
+        },
+      },
     ]
   );
 };
@@ -219,46 +197,37 @@ const handleAuthError = () => {
     const fetchFacultades = async () => {
       try {
         const token = await getToken();
-         if (!token) {
-        console.error('❌ Sin token, redirigiendo al login');
-        handleAuthError();
-        return;
-      }
-
         const config = {
           timeout: 30000,
-          headers: { 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' },
         };
-        
-        // Solo agregamos el token si existe (ej: si un admin está creando al estudiante)
         if (token) {
           config.headers['Authorization'] = `Bearer ${token}`;
         }
 
         const response = await axios.get(`${API_BASE_URL}/facultades`, config);
-        
+
         if (response.data && Array.isArray(response.data)) {
-          const facultadesFormateadas = response.data.map(facultad => ({
-            label: facultad.nombre_facultad || 'Sin nombre',
-            value: facultad.facultad_id?.toString() || facultad.id?.toString() || ''
-          })).filter(f => f.value && f.label);
-          
-           console.log('✅ Facultades obtenidas:', facultadesFormateadas.length);
-          setOpcionesFacultad(facultadesFormateadas);
-        } else {
-          throw new Error('Formato de respuesta inválido');
+          const facultadesFormateadas = response.data.map((facultad) => ({
+            label: facultad.nombre_facultad || facultad.nombre || 'Sin nombre',
+            value: (facultad.facultad_id ?? facultad.idfacultad ?? facultad.id)?.toString() || '',
+          })).filter((f) => f.value && f.label);
+
+          if (facultadesFormateadas.length > 0) {
+            setOpcionesFacultad(facultadesFormateadas);
+            return;
+          }
         }
+        throw new Error('Formato de respuesta inválido');
       } catch (error) {
-        console.error('❌ Error al obtener las Facultades:', error.message);
-         console.error('❌ Status:', error.response?.status);
-      console.error('❌ Data:', error.response?.data);
-        // Fallback seguro para que la pantalla nunca se quede vacía
+        console.error('Error al obtener las Facultades:', error.message);
+        // Fallback local para que el registro público no quede bloqueado.
         setOpcionesFacultad([
-          { label: 'Facultad de Ingeniería', value: '1' },
-          { label: 'Facultad de Ciencias Económicas', value: '2' },
+          { label: 'Facultad de Ingeniería y Arquitectura', value: '1' },
+          { label: 'Facultad de Ciencias Económicas y Empresariales', value: '2' },
           { label: 'Facultad de Ciencias de la Salud', value: '3' },
-          { label: 'Facultad de Diseño y Tecnología', value: '4' },
-          { label: 'Facultad de Ciencias Jurídicas', value: '5' },
+          { label: 'Facultad de Ciencias Sociales, Humanísticas y Educativas', value: '4' },
+          { label: 'Facultad de Ciencias Jurídicas y Políticas', value: '5' },
         ]);
       }
     };
@@ -337,84 +306,67 @@ const handleAuthError = () => {
 };
   const handleAddUser = async () => {
     if (!validateStep(3)) return;
-    
+
     setIsLoading(true);
+    let token = null;
     try {
-      const token = await getToken();
-      
-      if (!token) {
-        console.error('❌ Sin token, redirigiendo al login');
-        handleAuthError();
-        setIsLoading(false);
-        return;
-      }
-      
-      // ✅ PAYLOAD CORREGIDO PARA COINCIDIR CON LA VALIDACIÓN DE SEQUELIZE
+      token = await getToken();
+
       const newUserPayload = {
         username: formData.username.trim(),
         nombre: formData.nombre.trim(),
         apellidopat: formData.apellidopat.trim(),
-        // Si es opcional, enviar null en lugar de string vacío para evitar errores de validación
-        apellidomat: formData.apellidomat.trim() || null, 
+        apellidomat: formData.apellidomat.trim() || null,
         email: formData.email.trim().toLowerCase(),
         contrasenia: formData.contrasenia,
-        role: 'student', // Asegurar que coincida exactamente con el ENUM de la BD
-        habilitado: '1', // ✅ CORRECCIÓN: Enviar como STRING '1', no como número 1
+        role: 'student',
+        habilitado: '1',
         idcarrera: carreraSeleccionada ? parseInt(carreraSeleccionada, 10) : null,
         idfacultad: facultadSeleccionada ? parseInt(facultadSeleccionada, 10) : null,
       };
-     
-      console.log('📦 Creando estudiante con payload:', newUserPayload);
-      
+
       const config = {
         timeout: 30000,
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
+        headers: { 'Content-Type': 'application/json' },
       };
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
 
       const response = await axios.post(`${API_BASE_URL}/auth/registerStudent`, newUserPayload, config);
 
-      console.log('✅ Estudiante creado:', response.status);
-
       if (response.status === 201 || response.status === 200) {
-        setSuccessMessage('¡Estudiante creado correctamente!');
+        setSuccessMessage('?Estudiante creado correctamente!');
         setShowSuccessActions(true);
-
-        setTimeout(() => {
-          setSuccessMessage(null);
-        }, 2500);
-
+        setTimeout(() => setSuccessMessage(null), 2500);
         return;
       }
     } catch (error) {
-      console.error('❌ Error al crear estudiante:', error.message);
-      console.error('❌ Status:', error.response?.status);
-      console.error('❌ Data:', error.response?.data);
-      
-      // ✅ AGREGADO: Imprimir en consola cuáles son los 3 campos que fallaron
-      if (error.response?.data?.errors) {
-        console.error('🔍 Campos que fallaron la validación:', error.response.data.errors.map(e => e.path || e.message));
-      }
-      
-      if (error.response?.status === 401) {
+      console.error('Error al crear estudiante:', error.message);
+      console.error('Status:', error.response?.status);
+      console.error('Data:', error.response?.data);
+
+      if (error.response?.status === 401 && token) {
         handleAuthError();
-        setIsLoading(false);
         return;
       }
-      
+
       let errorMessage = 'Error desconocido al crear estudiante.';
-      
       if (error.response?.data) {
-        errorMessage = typeof error.response.data === 'string' 
-          ? error.response.data 
-          : (error.response.data.message || error.response.data.error || 'Error en el servidor');
+        const data = error.response.data;
+        if (typeof data === 'string') {
+          errorMessage = data;
+        } else if (Array.isArray(data.errors) && data.errors.length > 0) {
+          const first = data.errors[0];
+          errorMessage = first?.message || data.message || 'Error de validaci?n.';
+        } else {
+          errorMessage = data.message || data.error || 'Error en el servidor';
+        }
       } else if (error.request) {
         errorMessage = 'No se pudo conectar con el servidor. Verifica tu internet.';
       }
 
-      Alert.alert('Error de Validación', errorMessage, [{ text: 'OK' }]);
+      Alert.alert('Error', errorMessage, [{ text: 'OK' }]);
     } finally {
       setIsLoading(false);
     }
