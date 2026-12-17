@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -45,8 +45,7 @@ export default function HomeVistaOscura() {
   const [selectedFacultad, setSelectedFacultad] = useState(mockCategories[0]);
 
   const eventos = useMemo(() => {
-    const filtered = filterEventsByFaculty(allEvents, selectedFacultad.id);
-    return filtered.filter((ev) => ev.evento_externo === true || ev.evento_externo === 'true' || ev.evento_externo === 1);
+    return filterEventsByFaculty(allEvents, selectedFacultad.id);
   }, [allEvents, selectedFacultad]);
 
   if (loading) {
@@ -68,7 +67,7 @@ export default function HomeVistaOscura() {
   }
 
   const scrollToEvents = () => {
-    scrollRef.current?.scrollTo({ y: 330, animated: true });
+    scrollRef.current?.scrollTo({ y: 300, animated: true });
   };
 
   return (
@@ -78,10 +77,11 @@ export default function HomeVistaOscura() {
         <ImageBackground
           source={require('../../assets/images/ind.jpg')}
           style={styles.hero}
+          imageStyle={styles.heroImage}
           resizeMode="cover"
         >
           <LinearGradient
-            colors={['rgba(14,18,25,0.35)', 'rgba(14,18,25,0.45)', 'rgba(14,18,25,0.96)']}
+            colors={['rgba(14,18,25,0.15)', 'rgba(14,18,25,0.40)', 'rgba(14,18,25,0.92)']}
             style={styles.heroGradient}
           >
             <View style={styles.heroTop}>
@@ -247,8 +247,9 @@ const styles = StyleSheet.create({
   centerError: { color: COLORS.textMid, fontSize: 15, maxWidth: 260, textAlign: 'center' },
   scroll: { backgroundColor: COLORS.bg },
 
-  hero: { width: '100%', minHeight: 380 },
-  heroGradient: { flex: 1, padding: 20, paddingBottom: 28, justifyContent: 'space-between' },
+  hero: { width: '100%', height: 240, overflow: 'hidden', backgroundColor: '#1a1f2b' },
+  heroImage: { width: '100%', height: '100%' },
+  heroGradient: { flex: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, justifyContent: 'space-between' },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
@@ -259,15 +260,15 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.08)',
   },
   ghostBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  heroBody: { alignItems: 'flex-start', marginTop: 60 },
-  heroKicker: { color: COLORS.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.8, marginBottom: 10 },
-  heroTitle: { color: '#fff', fontSize: 34, fontWeight: '800', lineHeight: 40, marginBottom: 10, maxWidth: 320 },
-  heroSub: { color: 'rgba(255,255,255,0.78)', fontSize: 14, lineHeight: 21, marginBottom: 20, maxWidth: 320 },
+  heroBody: { alignItems: 'flex-start' },
+  heroKicker: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8, marginBottom: 6 },
+  heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', lineHeight: 32, marginBottom: 6, maxWidth: 320 },
+  heroSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 17, marginBottom: 14, maxWidth: 320 },
   ctaBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
-    backgroundColor: COLORS.primary, paddingHorizontal: 20, borderRadius: 24,
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 42,
+    backgroundColor: COLORS.primary, paddingHorizontal: 16, borderRadius: 22,
   },
-  ctaBtnText: { color: COLORS.bg, fontSize: 14, fontWeight: '800' },
+  ctaBtnText: { color: COLORS.bg, fontSize: 13, fontWeight: '800' },
 
   section: { paddingHorizontal: 20, paddingTop: 26 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
