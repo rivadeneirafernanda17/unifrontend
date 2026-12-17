@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+﻿import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -24,11 +24,6 @@ import {
   getEventHour,
   useHomeEvents,
 } from './homeShared';
-
-// ── VISTA 3 · "EDITORIAL DARK" ──
-// Estilo premium oscuro: hero con imagen de fondo, chips de vidrio
-// (glassmorphism) y eventos como lista editorial con fecha en formato
-// de agenda de gran formato.
 
 const COLORS = {
   primary: '#FF7A45',
@@ -80,14 +75,13 @@ export default function HomeVistaOscura() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style="light" />
       <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        {/* HERO */}
         <ImageBackground
           source={require('../../assets/images/ind.jpg')}
           style={styles.hero}
           resizeMode="cover"
         >
           <LinearGradient
-            colors={['rgba(14,18,25,0.55)', 'rgba(14,18,25,0.4)', 'rgba(14,18,25,0.96)']}
+            colors={['rgba(14,18,25,0.35)', 'rgba(14,18,25,0.45)', 'rgba(14,18,25,0.96)']}
             style={styles.heroGradient}
           >
             <View style={styles.heroTop}>
@@ -106,6 +100,9 @@ export default function HomeVistaOscura() {
             </View>
 
             <View style={styles.heroBody}>
+              <Text style={styles.heroKicker}>VIDA UNIVERSITARIA</Text>
+              <Text style={styles.heroTitle}>Descubre los próximos eventos</Text>
+              <Text style={styles.heroSub}>Conferencias, talleres y actividades de tu facultad en un solo lugar.</Text>
               <Pressable
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.ctaBtn, pressed && styles.pressed]}
@@ -118,7 +115,6 @@ export default function HomeVistaOscura() {
           </LinearGradient>
         </ImageBackground>
 
-        {/* FACULTADES */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <Text style={styles.sectionLabel}>EXPLORAR POR</Text>
@@ -142,7 +138,7 @@ export default function HomeVistaOscura() {
                 >
                   <Image source={cat.image} style={styles.facImage} resizeMode="cover" />
                   <LinearGradient
-                    colors={['rgba(14,18,25,0.45)', 'rgba(14,18,25,0.7)', 'rgba(8,11,17,0.92)']}
+                    colors={['rgba(14,18,25,0.35)', 'rgba(14,18,25,0.65)', 'rgba(8,11,17,0.92)']}
                     style={styles.facGradient}
                   />
                   {active && (
@@ -161,7 +157,6 @@ export default function HomeVistaOscura() {
           </View>
         </View>
 
-        {/* EVENTOS */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <View style={{ flex: 1 }}>
@@ -226,7 +221,6 @@ export default function HomeVistaOscura() {
           )}
         </View>
 
-        {/* CTA */}
         <View style={styles.ctaBanner}>
           <View style={{ flex: 1 }}>
             <Text style={styles.ctaBannerTitle}>¿Organizas un evento?</Text>
@@ -253,9 +247,8 @@ const styles = StyleSheet.create({
   centerError: { color: COLORS.textMid, fontSize: 15, maxWidth: 260, textAlign: 'center' },
   scroll: { backgroundColor: COLORS.bg },
 
-  // Hero
-  hero: { width: '100%', height: 340 },
-  heroGradient: { flex: 1, padding: 20, justifyContent: 'space-between' },
+  hero: { width: '100%', minHeight: 380 },
+  heroGradient: { flex: 1, padding: 20, paddingBottom: 28, justifyContent: 'space-between' },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
@@ -266,20 +259,21 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.08)',
   },
   ghostBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  heroBody: { alignItems: 'flex-start' },
+  heroBody: { alignItems: 'flex-start', marginTop: 60 },
+  heroKicker: { color: COLORS.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.8, marginBottom: 10 },
+  heroTitle: { color: '#fff', fontSize: 34, fontWeight: '800', lineHeight: 40, marginBottom: 10, maxWidth: 320 },
+  heroSub: { color: 'rgba(255,255,255,0.78)', fontSize: 14, lineHeight: 21, marginBottom: 20, maxWidth: 320 },
   ctaBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48,
     backgroundColor: COLORS.primary, paddingHorizontal: 20, borderRadius: 24,
   },
   ctaBtnText: { color: COLORS.bg, fontSize: 14, fontWeight: '800' },
 
-  // Sections
   section: { paddingHorizontal: 20, paddingTop: 26 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   sectionLabel: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.6 },
   sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 4 },
 
-  // Facultades grid (bento dark)
   facGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   facCard: {
     height: 118, borderRadius: 18, overflow: 'hidden',
@@ -300,7 +294,6 @@ const styles = StyleSheet.create({
   countChip: { backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: 'rgba(255,122,69,0.4)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 18 },
   countChipText: { color: COLORS.primary, fontSize: 13, fontWeight: '800' },
 
-  // List editorial
   list: { backgroundColor: COLORS.surface, borderRadius: 20, paddingHorizontal: 16, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.line },
   item: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
@@ -319,7 +312,6 @@ const styles = StyleSheet.create({
   emptyTitle: { color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 4 },
   emptySub: { color: COLORS.textMid, fontSize: 12, textAlign: 'center' },
 
-  // CTA banner
   ctaBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     marginTop: 28, marginHorizontal: 20, padding: 18, borderRadius: 20,
