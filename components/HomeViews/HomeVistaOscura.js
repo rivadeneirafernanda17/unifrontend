@@ -26,14 +26,14 @@ import {
 } from './homeShared';
 
 const COLORS = {
-  primary: '#FF7A45',
-  primarySoft: 'rgba(255,122,69,0.16)',
-  bg: '#0E1219',
-  surface: '#151B26',
-  line: 'rgba(255,255,255,0.10)',
-  text: '#F5F7FA',
-  textMid: '#AEB6C4',
-  textLight: '#7C8798',
+  primary: '#C44200',
+  primarySoft: '#FFF0E8',
+  bg: '#FFFFFF',
+  surface: '#F6F7F9',
+  line: '#EDEFF3',
+  text: '#0F172A',
+  textMid: '#5B5B6E',
+  textLight: '#7A8399',
 };
 
 export default function HomeVistaOscura() {
@@ -72,7 +72,7 @@ export default function HomeVistaOscura() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <ImageBackground
           source={require('../../assets/images/ind.jpg')}
@@ -111,7 +111,7 @@ export default function HomeVistaOscura() {
             onPress={scrollToEvents}
           >
             <Text style={styles.ctaBtnText}>Explorar eventos</Text>
-            <Ionicons name="arrow-down" size={17} color={COLORS.bg} />
+            <Ionicons name="arrow-down" size={17} color="#fff" />
           </Pressable>
         </View>
 
@@ -143,7 +143,7 @@ export default function HomeVistaOscura() {
                   />
                   {active && (
                     <View style={styles.facCheck}>
-                      <Ionicons name="checkmark" size={13} color="#0E1219" />
+                      <Ionicons name="checkmark" size={13} color="#fff" />
                     </View>
                   )}
                   <View style={styles.facBody}>
@@ -264,21 +264,21 @@ const styles = StyleSheet.create({
   heroPanel: {
     backgroundColor: COLORS.bg,
     paddingHorizontal: 20, paddingTop: 22, paddingBottom: 6,
-    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.08)',
   },
   heroKicker: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8, marginBottom: 8 },
-  heroTitle: { color: '#fff', fontSize: 28, fontWeight: '800', lineHeight: 34, marginBottom: 8, maxWidth: 340 },
-  heroSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 18, marginBottom: 16, maxWidth: 340 },
+  heroTitle: { color: COLORS.text, fontSize: 28, fontWeight: '800', lineHeight: 34, marginBottom: 8, maxWidth: 340 },
+  heroSub: { color: COLORS.textMid, fontSize: 12, lineHeight: 18, marginBottom: 16, maxWidth: 340 },
   ctaBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
     backgroundColor: COLORS.primary, paddingHorizontal: 18, borderRadius: 22,
   },
-  ctaBtnText: { color: COLORS.bg, fontSize: 13, fontWeight: '800' },
+  ctaBtnText: { color: '#fff', fontSize: 13, fontWeight: '800' },
 
   section: { paddingHorizontal: 20, paddingTop: 22 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   sectionLabel: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.6 },
-  sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 4 },
+  sectionTitle: { color: COLORS.text, fontSize: 22, fontWeight: '800', marginTop: 4 },
 
   facGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   facCard: {
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   facName: { color: '#fff', fontSize: 12.5, fontWeight: '700', lineHeight: 16 },
   facSigla: { color: '#FFB38C', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
 
-  countChip: { backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: 'rgba(255,122,69,0.4)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 18 },
+  countChip: { backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: 'rgba(196,66,0,0.35)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 18 },
   countChipText: { color: COLORS.primary, fontSize: 13, fontWeight: '800' },
 
   list: { backgroundColor: COLORS.surface, borderRadius: 20, paddingHorizontal: 16, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.line },
@@ -311,22 +311,22 @@ const styles = StyleSheet.create({
   itemMonth: { color: COLORS.textMid, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   itemBody: { flex: 1 },
   itemCat: { color: COLORS.primary, fontSize: 8, fontWeight: '800', letterSpacing: 1.4, marginBottom: 6 },
-  itemTitle: { color: '#fff', fontSize: 15, fontWeight: '700', lineHeight: 20, marginBottom: 5 },
+  itemTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700', lineHeight: 20, marginBottom: 5 },
   itemMeta: { color: COLORS.textMid, fontSize: 11, fontWeight: '500', lineHeight: 16 },
 
   emptyBox: { alignItems: 'center', gap: 8, padding: 34, backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line },
-  emptyTitle: { color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 4 },
+  emptyTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700', marginTop: 4 },
   emptySub: { color: COLORS.textMid, fontSize: 12, textAlign: 'center' },
 
   ctaBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     marginTop: 28, marginHorizontal: 20, padding: 18, borderRadius: 20,
-    backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: 'rgba(255,122,69,0.35)',
+    backgroundColor: COLORS.primarySoft, borderWidth: 1, borderColor: 'rgba(196,66,0,0.25)',
   },
-  ctaBannerTitle: { color: '#fff', fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  ctaBannerTitle: { color: COLORS.text, fontSize: 15, fontWeight: '800', marginBottom: 4 },
   ctaBannerSub: { color: COLORS.textMid, fontSize: 11, lineHeight: 16 },
   ctaBannerBtn: { backgroundColor: COLORS.primary, paddingHorizontal: 18, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  ctaBannerBtnText: { color: COLORS.bg, fontSize: 13, fontWeight: '800' },
+  ctaBannerBtnText: { color: '#fff', fontSize: 13, fontWeight: '800' },
 
   pressed: { opacity: 0.72 },
 });
