@@ -202,22 +202,14 @@ const ItemDetailScreen = () => {
         ]);
         eventData = eventResponse.data;
       } else {
-        const publicResponse = await axios.get(`${API_BASE_URL}/eventos/con-facultad`);
-        const publicList = Array.isArray(publicResponse.data)
-          ? publicResponse.data
-          : publicResponse.data?.data ?? publicResponse.data?.eventos ?? [];
-        const found = publicList.find((ev) => Number(ev.idevento) === numericId);
-        const isExternal = found && (
-          found.evento_externo === true ||
-          found.evento_externo === 'true' ||
-          found.evento_externo === 1
-        );
-        if (!isExternal) {
+        try {
+          const publicResponse = await axios.get(`${API_BASE_URL}/eventos/publico/${numericId}`);
+          eventData = publicResponse.data;
+        } catch (publicError) {
           Alert.alert('Inicia sesión', 'Este evento requiere iniciar sesión para verlo.');
           router.replace('/(tabs)/Login');
           return;
         }
-        eventData = found;
       }
       console.log('Respuesta completa del backend:', eventData);
 
@@ -233,10 +225,10 @@ const ItemDetailScreen = () => {
         location: eventData.lugarevento || 'Ubicación no especificada',
         attendees: eventData.participantes_esperados || 'No especificado',
         status: (eventData.estado || 'pendiente').toLowerCase(),
-        imageUrl: eventData.imagenUrl || null,
+        imageUrl: eventData.imagenUrl || (eventData.imagen ? `${API_BASE_URL}/uploads/${eventData.imagen}` : null),
         idfase: eventData.idfase || 1,
         fases: eventData.fases || [],
-        eventoExterno: eventData.evento_externo === true || eventData.evento_externo === 'true' || eventData.evento_externo === 1,
+        eventoExterno: eventData.evento_externo === true || eventData.evento_externo === 'true' || eventData.evento_externo === 1 || eventData.evento_externo === '1',
 
         Clasificacion: eventData.Clasificacion || null,
         subcategoria: eventData.subcategoria || null,
@@ -391,8 +383,7 @@ const ItemDetailScreen = () => {
 
   const statusMeta = STATUS_META[event.status] || STATUS_META.pendiente;
   const initials = (event.creador?.nombre || 'U').split(' ').filter(Boolean).slice(0, 2).map(n => n[0]).join('').toUpperCase();
-  const isExternalUser = ['externo', 'external'].includes(String(userRole || '').toLowerCase());
-  const canEnroll = (isExternalUser || !userRole) && !!event.eventoExterno && event.status === 'aprobado';
+  const canEnroll = !!event.eventoExterno && event.status === 'aprobado';
 
   return (
     <View style={styles.screenContainer}>
@@ -503,6 +494,11 @@ const ItemDetailScreen = () => {
 
         {canEnroll && (
           <View style={styles.enrollContainer}>
+            {!userRole ? (
+              <Text style={styles.enrollHint}>
+                ¿Aún no tienes cuenta? Te registraremos como público externo al inscribirte.
+              </Text>
+            ) : null}
             <TouchableOpacity
               style={[styles.enrollButton, (inscribiendo || yaInscrito) && styles.enrollButtonDisabled]}
               onPress={handleInscribir}
@@ -816,6 +812,13 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 15,
     fontWeight: '800',
+  },
+  enrollHint: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 10,
+    textAlign: 'center',
   },
 });
 
