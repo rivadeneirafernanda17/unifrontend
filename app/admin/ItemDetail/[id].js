@@ -191,19 +191,34 @@ const ItemDetailScreen = () => {
       const role = await getStoredRole();
       setUserRole(role);
       const token = await getTokenAsync();
-      if (!token) {
-        Alert.alert('Sesi?n expirada', 'Por favor, inicia sesi?n de nuevo.');
-        router.replace('/(tabs)/Login');
-        return;
-      }
-      const [eventResponse] = await Promise.all([
-        axios.get(`${API_BASE_URL}/eventos/${numericId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetchUserDetails(token)
-      ]);
 
-      const eventData = eventResponse.data;
+      let eventData;
+      if (token) {
+        const [eventResponse] = await Promise.all([
+          axios.get(`${API_BASE_URL}/eventos/${numericId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetchUserDetails(token)
+        ]);
+        eventData = eventResponse.data;
+      } else {
+        const publicResponse = await axios.get(`${API_BASE_URL}/eventos/con-facultad`);
+        const publicList = Array.isArray(publicResponse.data)
+          ? publicResponse.data
+          : publicResponse.data?.data ?? publicResponse.data?.eventos ?? [];
+        const found = publicList.find((ev) => Number(ev.idevento) === numericId);
+        const isExternal = found && (
+          found.evento_externo === true ||
+          found.evento_externo === 'true' ||
+          found.evento_externo === 1
+        );
+        if (!isExternal) {
+          Alert.alert('Inicia sesión', 'Este evento requiere iniciar sesión para verlo.');
+          router.replace('/(tabs)/Login');
+          return;
+        }
+        eventData = found;
+      }
       console.log('Respuesta completa del backend:', eventData);
 
       if (!eventData || typeof eventData !== 'object' || Object.keys(eventData).length === 0) {
@@ -256,6 +271,10 @@ const ItemDetailScreen = () => {
           nombre: `${eventData.creador.nombre} ${eventData.creador.apellidopat} ${eventData.creador.apellidomat}`,
           email: eventData.creador.email,
           role: eventData.creador.role
+        } : eventData.academicoCreador ? {
+          nombre: `${eventData.academicoCreador.nombre} ${eventData.academicoCreador.apellidopat ?? ''} ${eventData.academicoCreador.apellidomat ?? ''}`.trim(),
+          email: eventData.academicoCreador.email ?? '',
+          role: 'academico'
         } : null
       };
 
@@ -299,8 +318,8 @@ const ItemDetailScreen = () => {
     try {
       const token = await getTokenAsync();
       if (!token) {
-        Alert.alert('Sesi?n requerida', 'Inicia sesi?n para inscribirte.');
-        router.replace('/(tabs)/Login');
+        Alert.alert('Registro requerido', 'Regístrate como público externo para inscribirte.');
+        router.push(`/admin/RegistroExternoScreen?eventId=${event.id}`);
         return;
       }
       await axios.post(`${API_BASE_URL}/estudiantes/${event.id}/registrar`, {}, {
@@ -373,7 +392,7 @@ const ItemDetailScreen = () => {
   const statusMeta = STATUS_META[event.status] || STATUS_META.pendiente;
   const initials = (event.creador?.nombre || 'U').split(' ').filter(Boolean).slice(0, 2).map(n => n[0]).join('').toUpperCase();
   const isExternalUser = ['externo', 'external'].includes(String(userRole || '').toLowerCase());
-  const canEnroll = isExternalUser && !!event.eventoExterno && event.status === 'aprobado';
+  const canEnroll = (isExternalUser || !userRole) && !!event.eventoExterno && event.status === 'aprobado';
 
   return (
     <View style={styles.screenContainer}>
@@ -495,7 +514,13 @@ const ItemDetailScreen = () => {
               ) : (
                 <>
                   <Ionicons name={yaInscrito ? 'checkmark-circle' : 'person-add-outline'} size={20} color={COLORS.white} />
-                  <Text style={styles.enrollButtonText}>{yaInscrito ? 'Ya est?s inscrito' : 'Inscribirme al evento'}</Text>
+                  <Text style={styles.enrollButtonText}>
+                    {yaInscrito
+                      ? 'Ya estás inscrito'
+                      : !userRole
+                        ? 'Registrarme e inscribirme'
+                        : 'Inscribirme al evento'}
+                  </Text>
                 </>
               )}
             </TouchableOpacity>
