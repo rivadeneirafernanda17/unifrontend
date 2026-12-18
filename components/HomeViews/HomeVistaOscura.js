@@ -67,7 +67,7 @@ export default function HomeVistaOscura() {
   }
 
   const scrollToEvents = () => {
-    scrollRef.current?.scrollTo({ y: 300, animated: true });
+    scrollRef.current?.scrollTo({ y: 320, animated: true });
   };
 
   return (
@@ -81,7 +81,7 @@ export default function HomeVistaOscura() {
           resizeMode="cover"
         >
           <LinearGradient
-            colors={['rgba(10,14,20,0.10)', 'rgba(10,14,20,0.35)', 'rgba(10,14,20,0.88)']}
+            colors={['rgba(10,14,20,0.35)', 'rgba(10,14,20,0.75)']}
             style={styles.heroGradient}
           >
             <View style={styles.heroTop}>
@@ -98,22 +98,22 @@ export default function HomeVistaOscura() {
                 <Text style={styles.ghostBtnText}>Iniciar sesión</Text>
               </Pressable>
             </View>
-
-            <View style={styles.heroBody}>
-              <Text style={styles.heroKicker}>VIDA UNIVERSITARIA</Text>
-              <Text style={styles.heroTitle}>Descubre los próximos eventos</Text>
-              <Text style={styles.heroSub}>Conferencias, talleres y actividades de tu facultad en un solo lugar.</Text>
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.ctaBtn, pressed && styles.pressed]}
-                onPress={scrollToEvents}
-              >
-                <Text style={styles.ctaBtnText}>Explorar eventos</Text>
-                <Ionicons name="arrow-down" size={17} color={COLORS.bg} />
-              </Pressable>
-            </View>
           </LinearGradient>
         </ImageBackground>
+
+        <View style={styles.heroPanel}>
+          <Text style={styles.heroKicker}>VIDA UNIVERSITARIA</Text>
+          <Text style={styles.heroTitle}>Descubre los próximos eventos</Text>
+          <Text style={styles.heroSub}>Conferencias, talleres y actividades de tu facultad en un solo lugar.</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.ctaBtn, pressed && styles.pressed]}
+            onPress={scrollToEvents}
+          >
+            <Text style={styles.ctaBtnText}>Explorar eventos</Text>
+            <Ionicons name="arrow-down" size={17} color={COLORS.bg} />
+          </Pressable>
+        </View>
 
         <View style={styles.section}>
           <View style={styles.sectionHead}>
@@ -247,9 +247,9 @@ const styles = StyleSheet.create({
   centerError: { color: COLORS.textMid, fontSize: 15, maxWidth: 260, textAlign: 'center' },
   scroll: { backgroundColor: COLORS.bg },
 
-  hero: { width: '100%', height: 260, overflow: 'hidden', backgroundColor: '#1a1f2b' },
+  hero: { width: '100%', height: 150, overflow: 'hidden', backgroundColor: '#1a1f2b' },
   heroImage: { width: '100%', height: '100%' },
-  heroGradient: { flex: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, justifyContent: 'space-between' },
+  heroGradient: { flex: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
@@ -257,20 +257,25 @@ const styles = StyleSheet.create({
   ghostBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
     paddingHorizontal: 14, borderRadius: 22,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(14,18,25,0.35)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(14,18,25,0.45)',
   },
   ghostBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  heroBody: { alignItems: 'flex-start', marginTop: 'auto', paddingTop: 40 },
-  heroKicker: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8, marginBottom: 6, textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
-  heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', lineHeight: 32, marginBottom: 6, maxWidth: 340, textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
-  heroSub: { color: 'rgba(255,255,255,0.92)', fontSize: 12, lineHeight: 17, marginBottom: 14, maxWidth: 340, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+
+  heroPanel: {
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 20, paddingTop: 22, paddingBottom: 6,
+    borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  heroKicker: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8, marginBottom: 8 },
+  heroTitle: { color: '#fff', fontSize: 28, fontWeight: '800', lineHeight: 34, marginBottom: 8, maxWidth: 340 },
+  heroSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 18, marginBottom: 16, maxWidth: 340 },
   ctaBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 42,
-    backgroundColor: COLORS.primary, paddingHorizontal: 16, borderRadius: 22,
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44,
+    backgroundColor: COLORS.primary, paddingHorizontal: 18, borderRadius: 22,
   },
   ctaBtnText: { color: COLORS.bg, fontSize: 13, fontWeight: '800' },
 
-  section: { paddingHorizontal: 20, paddingTop: 26 },
+  section: { paddingHorizontal: 20, paddingTop: 22 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   sectionLabel: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.6 },
   sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 4 },
