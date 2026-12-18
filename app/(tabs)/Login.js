@@ -222,9 +222,23 @@ const LoginScreen = () => {
             routeParams = { nombre: user.nombre, idUsuario: user.id };
             break;
           case 'externo':
-          case 'external':
-            targetRoute = '/Home';
+          case 'external': {
+            try {
+              const inscripcionesRes = await axios.get(
+                `${API_BASE_URL}/estudiantes/mis-inscripciones`,
+                { headers: { Authorization: `Bearer ${token}` } }
+              );
+              const eventos = inscripcionesRes.data?.eventos || [];
+              const ultimoEvento = eventos[0];
+              targetRoute = ultimoEvento?.idevento
+                ? `/estudiante/eventos/${ultimoEvento.idevento}`
+                : '/estudiante/misEventos';
+            } catch (e) {
+              console.warn('No se pudo cargar la entrada del externo:', e.message);
+              targetRoute = '/estudiante/misEventos';
+            }
             break;
+          }
           default:
             console.warn("Rol no reconocido:", user.role);
             targetRoute = '/Home';
