@@ -81,7 +81,7 @@ export default function HomeVistaOscura() {
           resizeMode="cover"
         >
           <LinearGradient
-            colors={['rgba(14,18,25,0.15)', 'rgba(14,18,25,0.40)', 'rgba(14,18,25,0.92)']}
+            colors={['rgba(10,14,20,0.10)', 'rgba(10,14,20,0.35)', 'rgba(10,14,20,0.88)']}
             style={styles.heroGradient}
           >
             <View style={styles.heroTop}>
@@ -247,23 +247,23 @@ const styles = StyleSheet.create({
   centerError: { color: COLORS.textMid, fontSize: 15, maxWidth: 260, textAlign: 'center' },
   scroll: { backgroundColor: COLORS.bg },
 
-  hero: { width: '100%', height: 240, overflow: 'hidden', backgroundColor: '#1a1f2b' },
+  hero: { width: '100%', height: 260, overflow: 'hidden', backgroundColor: '#1a1f2b' },
   heroImage: { width: '100%', height: '100%' },
-  heroGradient: { flex: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, justifyContent: 'space-between' },
+  heroGradient: { flex: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, justifyContent: 'space-between' },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
-  brand: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
+  brand: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 2, textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   ghostBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44,
     paddingHorizontal: 14, borderRadius: 22,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(14,18,25,0.35)',
   },
   ghostBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  heroBody: { alignItems: 'flex-start' },
-  heroKicker: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8, marginBottom: 6 },
-  heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', lineHeight: 32, marginBottom: 6, maxWidth: 320 },
-  heroSub: { color: 'rgba(255,255,255,0.82)', fontSize: 12, lineHeight: 17, marginBottom: 14, maxWidth: 320 },
+  heroBody: { alignItems: 'flex-start', marginTop: 'auto', paddingTop: 40 },
+  heroKicker: { color: COLORS.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8, marginBottom: 6, textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  heroTitle: { color: '#fff', fontSize: 26, fontWeight: '800', lineHeight: 32, marginBottom: 6, maxWidth: 340, textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
+  heroSub: { color: 'rgba(255,255,255,0.92)', fontSize: 12, lineHeight: 17, marginBottom: 14, maxWidth: 340, textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
   ctaBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 42,
     backgroundColor: COLORS.primary, paddingHorizontal: 16, borderRadius: 22,
