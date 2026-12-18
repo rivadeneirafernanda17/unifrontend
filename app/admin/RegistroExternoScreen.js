@@ -41,20 +41,28 @@ export default function RegistroExternoScreen() {
     contrasenia: '',
   });
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const validate = () => {
     if (!form.nombre.trim() || !form.apellidopat.trim() || !form.email.trim() || !form.contrasenia) {
-      Alert.alert('Campos requeridos', 'Completa nombre, apellido paterno, correo y contraseña.');
+      const msg = 'Completa nombre, apellido paterno, correo y contraseña.';
+      setErrorMsg(msg);
+      Alert.alert('Campos requeridos', msg);
       return false;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      Alert.alert('Correo inválido', 'Revisa el formato de tu correo electrónico.');
+      const msg = 'Revisa el formato de tu correo electrónico.';
+      setErrorMsg(msg);
+      Alert.alert('Correo inválido', msg);
       return false;
     }
     if (form.contrasenia.length < 6) {
-      Alert.alert('Contraseña corta', 'La contraseña debe tener al menos 6 caracteres.');
+      const msg = 'La contraseña debe tener al menos 6 caracteres.';
+      setErrorMsg(msg);
+      Alert.alert('Contraseña corta', msg);
       return false;
     }
     return true;
@@ -66,6 +74,9 @@ export default function RegistroExternoScreen() {
   };
 
   const handleSubmit = async () => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    console.log('[RegistroExterno] handleSubmit', form);
     if (!validate()) return;
     setLoading(true);
     try {
@@ -110,18 +121,20 @@ export default function RegistroExternoScreen() {
         );
       }
 
-      Alert.alert('Inscripción lista', 'Te registraste como público externo y quedaste inscrito al evento.', [
-        { text: 'Ver evento', onPress: irAlEvento },
-      ]);
+      setSuccessMsg('Registro e inscripción listos. Volviendo al evento…');
+      setTimeout(irAlEvento, 900);
     } catch (err) {
+      console.error('[RegistroExterno] error', err.response?.data || err.message);
       if (err.response?.status === 409) {
-        Alert.alert('Ya inscrito', 'Ya estás inscrito en este evento.', [{ text: 'Ver evento', onPress: irAlEvento }]);
+        setSuccessMsg('Ya estás inscrito en este evento. Volviendo…');
+        setTimeout(irAlEvento, 900);
       } else {
         const msg =
           err.response?.data?.message ||
           err.response?.data?.error ||
           err.message ||
           'No se pudo completar el registro.';
+        setErrorMsg(msg);
         Alert.alert('Error', msg);
       }
     } finally {
@@ -199,6 +212,9 @@ export default function RegistroExternoScreen() {
             )}
           </Pressable>
 
+          {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
+          {successMsg ? <Text style={styles.successText}>{successMsg}</Text> : null}
+
           <Pressable onPress={() => router.back()} style={styles.cancelBtn} accessibilityRole="button">
             <Text style={styles.cancelText}>Cancelar</Text>
           </Pressable>
@@ -239,6 +255,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary, borderRadius: 24, minHeight: 48, marginTop: 8,
   },
   submitText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  errorText: { color: '#B42318', fontSize: 12, lineHeight: 18, marginTop: 12, textAlign: 'center' },
+  successText: { color: '#067647', fontSize: 12, lineHeight: 18, marginTop: 12, textAlign: 'center' },
   cancelBtn: { alignItems: 'center', paddingVertical: 16 },
   cancelText: { color: COLORS.textMid, fontSize: 13, fontWeight: '700' },
   pressed: { opacity: 0.75 },
