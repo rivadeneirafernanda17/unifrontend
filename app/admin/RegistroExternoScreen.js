@@ -69,7 +69,7 @@ export default function RegistroExternoScreen() {
   };
 
   const irAlEvento = () => {
-    if (eventId) router.replace(`/admin/ItemDetail/${eventId}`);
+    if (eventId) router.replace(`/estudiante/eventos/${eventId}`);
     else router.replace('/(tabs)/Home');
   };
 
@@ -121,12 +121,12 @@ export default function RegistroExternoScreen() {
         );
       }
 
-      setSuccessMsg('Registro e inscripción listos. Volviendo al evento…');
+      setSuccessMsg('Registro e inscripción listos. Mostrando tu entrada…');
       setTimeout(irAlEvento, 900);
     } catch (err) {
       console.error('[RegistroExterno] error', err.response?.data || err.message);
       if (err.response?.status === 409) {
-        setSuccessMsg('Ya estás inscrito en este evento. Volviendo…');
+        setSuccessMsg('Ya estás inscrito. Mostrando tu entrada…');
         setTimeout(irAlEvento, 900);
       } else {
         const msg =

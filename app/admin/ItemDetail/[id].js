@@ -192,6 +192,14 @@ const ItemDetailScreen = () => {
       setUserRole(role);
       const token = await getTokenAsync();
 
+      if (token) {
+        axios.get(`${API_BASE_URL}/eventos/${numericId}/mi-ticket`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then(() => setYaInscrito(true))
+          .catch(() => setYaInscrito(false));
+      }
+
       let eventData;
       if (token) {
         const [eventResponse] = await Promise.all([
@@ -524,6 +532,16 @@ const ItemDetailScreen = () => {
                 </>
               )}
             </TouchableOpacity>
+            {yaInscrito ? (
+              <TouchableOpacity
+                style={[styles.enrollButton, styles.ticketButton]}
+                onPress={() => router.push(`/estudiante/eventos/${event.id}`)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="qr-code-outline" size={20} color={COLORS.white} />
+                <Text style={styles.enrollButtonText}>Ver mi entrada</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 
@@ -811,6 +829,10 @@ const styles = StyleSheet.create({
   },
   enrollButtonDisabled: {
     opacity: 0.75,
+  },
+  ticketButton: {
+    backgroundColor: '#0F766E',
+    marginTop: 10,
   },
   enrollButtonText: {
     color: COLORS.white,
