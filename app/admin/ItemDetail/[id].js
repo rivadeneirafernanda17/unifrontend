@@ -223,7 +223,8 @@ const ItemDetailScreen = () => {
         date: formatDate(eventData.fechaevento),
         time: formatTime(eventData.horaevento),
         location: eventData.lugarevento || 'Ubicación no especificada',
-        attendees: eventData.participantes_esperados || 'No especificado',
+        attendees: eventData.inscritos ?? 0,
+        participacionEsperada: eventData.Resultados?.[0]?.participacion_esperada ?? null,
         status: (eventData.estado || 'pendiente').toLowerCase(),
         imageUrl: eventData.imagenUrl || (eventData.imagen ? `${API_BASE_URL}/uploads/${eventData.imagen}` : null),
         idfase: eventData.idfase || 1,
@@ -430,7 +431,10 @@ const ItemDetailScreen = () => {
             <InfoRow icon="calendar-outline" label="Fecha" value={event.date} />
             <InfoRow icon="time-outline" label="Hora" value={event.time} />
             <InfoRow icon="location-outline" label="Ubicación" value={event.location} />
-            <InfoRow icon="people-outline" label="Asistentes" value={String(event.attendees)} />
+            <InfoRow icon="people-outline" label="Inscritos" value={String(event.attendees)} />
+            {event.participacionEsperada ? (
+              <InfoRow icon="analytics-outline" label="Participación esperada" value={String(event.participacionEsperada)} />
+            ) : null}
           </View>
         </Section>
 
