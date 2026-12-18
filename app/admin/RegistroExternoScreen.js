@@ -34,7 +34,6 @@ export default function RegistroExternoScreen() {
   const router = useRouter();
   const { eventId } = useLocalSearchParams();
   const [form, setForm] = useState({
-    username: '',
     nombre: '',
     apellidopat: '',
     apellidomat: '',
@@ -46,8 +45,8 @@ export default function RegistroExternoScreen() {
   const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const validate = () => {
-    if (!form.username.trim() || !form.nombre.trim() || !form.apellidopat.trim() || !form.email.trim() || !form.contrasenia) {
-      Alert.alert('Campos requeridos', 'Completa usuario, nombre, apellido paterno, correo y contraseña.');
+    if (!form.nombre.trim() || !form.apellidopat.trim() || !form.email.trim() || !form.contrasenia) {
+      Alert.alert('Campos requeridos', 'Completa nombre, apellido paterno, correo y contraseña.');
       return false;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
@@ -70,8 +69,12 @@ export default function RegistroExternoScreen() {
     if (!validate()) return;
     setLoading(true);
     try {
+      const base = (form.email.split('@')[0] || 'externo')
+        .replace(/[^a-zA-Z0-9._-]/g, '')
+        .slice(0, 20) || 'externo';
+      const username = `${base}_${Math.random().toString(36).slice(2, 8)}`;
       const response = await axios.post(`${API_BASE_URL}/auth/register`, {
-        username: form.username.trim(),
+        username,
         nombre: form.nombre.trim(),
         apellidopat: form.apellidopat.trim(),
         apellidomat: form.apellidomat.trim(),
@@ -147,8 +150,15 @@ export default function RegistroExternoScreen() {
             </Text>
           </View>
 
+          <View style={styles.field}>
+            <Text style={styles.label}>Nombre externo</Text>
+            <View style={[styles.inputWrap, styles.readOnlyWrap]}>
+              <Ionicons name="people-outline" size={18} color={COLORS.textMid} />
+              <Text style={styles.readOnlyText}>Externo</Text>
+            </View>
+          </View>
+
           {[
-            { key: 'username', label: 'Usuario', icon: 'person-outline', autoCapitalize: 'none' },
             { key: 'nombre', label: 'Nombre', icon: 'person-outline' },
             { key: 'apellidopat', label: 'Apellido paterno', icon: 'person-outline' },
             { key: 'apellidomat', label: 'Apellido materno (opcional)', icon: 'person-outline' },
@@ -222,6 +232,8 @@ const styles = StyleSheet.create({
     borderRadius: 12, paddingHorizontal: 14, minHeight: 48,
   },
   input: { flex: 1, color: COLORS.text, fontSize: 14, paddingVertical: 0 },
+  readOnlyWrap: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primarySoft },
+  readOnlyText: { flex: 1, color: COLORS.primary, fontSize: 14, fontWeight: '700' },
   submitBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: COLORS.primary, borderRadius: 24, minHeight: 48, marginTop: 8,
