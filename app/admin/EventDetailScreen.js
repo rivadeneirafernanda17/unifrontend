@@ -1107,7 +1107,7 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
   };
     const [pendingClockTime, setPendingClockTime] = useState(null);
   const handleClockTimeChange = (newDate) => {
-    if (isReadOnly) return;
+    console.log('[EventDetailScreen] hora seleccionada:', newDate?.toString(), 'isReadOnly:', isReadOnly);
     setFechaHoraSeleccionada(newDate);
     const conflictos = verificarConflictoHorario(newDate);
     if (conflictos.length > 0) {
