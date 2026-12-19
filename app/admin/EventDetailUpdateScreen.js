@@ -275,6 +275,7 @@ const EventDetailScreen = () => {
       const transformedEvent = {
         id: eventData.idevento || null,
         idacademico: eventData.idacademico || null,
+        idacademicoUsuario: eventData.academicoCreador?.idusuario || null,
         title: eventData.nombreevento || 'Sin título',
         fechaEventoRaw: eventData.fechaevento,
         date: formatDate(eventData.fechaevento),
@@ -1138,7 +1139,7 @@ const EventDetailScreen = () => {
               )}
             </View>
           )}
-          {event.status === 'pendiente' && String(user?.role || '').toLowerCase() === 'academico' && (user?.idusuario || user?.id) != null && String(user.idusuario || user.id) === String(event.idacademico) && (
+          {event.status === 'pendiente' && String(user?.role || '').toLowerCase() === 'academico' && (user?.idusuario || user?.id) != null && String(user.idusuario || user.id) === String(event.idacademicoUsuario ?? event.idacademico) && (
             <TouchableOpacity style={styles.editButton} onPress={() => router.push(`/admin/EventDetailScreen?eventId=${event.id}`)}>
               <Ionicons name="create-outline" size={20} color={COLORS.white} /><Text style={styles.editButtonText}>Editar Evento</Text>
             </TouchableOpacity>

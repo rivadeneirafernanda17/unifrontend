@@ -191,11 +191,6 @@ const TimePicker = ({ value, onChange, editable = true }) => {
   const [inputM, setInputM] = useState('');
   const h = dayjs(value).hour();
   const m = dayjs(value).minute();
-  useEffect(() => {
-    const d = dayjs(value);
-    setInputH(String(d.hour()).padStart(2, '0'));
-    setInputM(String(d.minute()).padStart(2, '0'));
-  }, [value]);
   const pad = (n) => String(n).padStart(2, '0');
   const apply = (newH, newM) => {
     const d = new Date(value);
@@ -1193,8 +1188,8 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
         const apiData = eventoRes.data;
         
         // El evento tiene creador en diferentes campos dependiendo del backend
-        const creatorId = apiData.idacademico || apiData.idadministrador || 
-                         apiData.creador?.id || apiData.creador?.idusuario || null;
+        const creatorId = apiData.academicoCreador?.idusuario || apiData.creador?.idusuario ||
+                         apiData.idacademico || apiData.idadministrador || apiData.creador?.id || null;
         
         setEsCreador(!!currentUserId && String(currentUserId) === String(creatorId));
       } catch (error) {
@@ -1388,7 +1383,7 @@ useEffect(() => {
     }
   };
   loadEventData();
-}, [eventId, eventData, router]);
+}, [eventId, eventData]);
   useEffect(() => {
     console.log('idevento actual:', idevento);
     console.log('estadoEvento:', estadoEvento);
@@ -2183,10 +2178,7 @@ if (!tieneAlgunObjetivo) newErrors.objetivos = 'Selecciona al menos un objetivo.
       setConflictoDetectado={setConflictoDetectado}
       setPendingClockTime={setPendingClockTime}
       onConfirm={() => {           // <-- nuevo prop
-        if (pendingClockTime) {
-          setFechaHoraSeleccionada(pendingClockTime);
-          setPendingClockTime(null);
-        }
+        setPendingClockTime(null);
       }}
       />
     </KeyboardAvoidingView>
