@@ -108,7 +108,10 @@ const COLORS = {
 const formatDate = (dateString) => {
   if (!dateString) return 'No especificada';
   try {
-    const date = new Date(dateString);
+    const datePart = String(dateString).slice(0, 10);
+    const [year, month, day] = datePart.split('-').map(Number);
+    if (!year || !month || !day) return dateString;
+    const date = new Date(year, month - 1, day);
     return date.toLocaleDateString('es-ES', {
       year: 'numeric',
       month: 'long',
