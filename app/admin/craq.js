@@ -664,6 +664,15 @@ const TablaPresupuesto = ({
   </View>
 );
 
+const fechaSolo = (f) => {
+  if (!f) return '';
+  const s = String(f);
+  if (s.includes('T')) return s.split('T')[0];
+  const dayMatch = s.match(/^\d{4}-\d{2}-\d{2}/);
+  if (dayMatch) return dayMatch[0];
+  return dayjs(f).isValid() ? dayjs(f).format('YYYY-MM-DD') : '';
+};
+
 const GoogleStyleCalendarView = ({ fechaHoraSeleccionada, setFechaHoraSeleccionada, eventos }) => {
   const getDaysInMonth = (date) => {
     const year = date.getFullYear();
@@ -700,7 +709,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada, setFechaHoraSelecciona
   const getEventsForDay = (date) => {
     const dateStr = dayjs(date).format('YYYY-MM-DD');
     return eventos.filter(evento => 
-      dayjs(evento.fechaevento).format('YYYY-MM-DD') === dateStr
+      fechaSolo(evento.fechaevento) === dateStr
     );
   };
 
@@ -1068,7 +1077,7 @@ const fetchNotifications = async () => {
     const fechaFormateada = dayjs(fechaHora).format('YYYY-MM-DD');
     
     const eventosEnMismaFecha = eventos.filter(evento => 
-      dayjs(evento.fechaevento).format('YYYY-MM-DD') === fechaFormateada
+      fechaSolo(evento.fechaevento) === fechaFormateada
     );
     
     const conflictos = eventosEnMismaFecha.filter(evento => {

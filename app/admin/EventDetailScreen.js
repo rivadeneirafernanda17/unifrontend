@@ -598,6 +598,15 @@ const TablaPresupuesto = ({
   </View>
 );
 
+const fechaSolo = (f) => {
+  if (!f) return '';
+  const s = String(f);
+  if (s.includes('T')) return s.split('T')[0];
+  const dayMatch = s.match(/^\d{4}-\d{2}-\d{2}/);
+  if (dayMatch) return dayMatch[0];
+  return dayjs(f).isValid() ? dayjs(f).format('YYYY-MM-DD') : '';
+};
+
 const GoogleStyleCalendarView = ({ fechaHoraSeleccionada, setFechaHoraSeleccionada, eventos, title, editable = true }) => {
   const getDaysInMonth = (date) => {
     const year = date.getFullYear();
@@ -624,7 +633,7 @@ const GoogleStyleCalendarView = ({ fechaHoraSeleccionada, setFechaHoraSelecciona
   const getEventsForDay = (date) => {
     const dateStr = dayjs(date).format('YYYY-MM-DD');
     return eventos.filter(evento => {
-      const fechaEventoStr = dayjs(evento.fechaevento).format('YYYY-MM-DD');
+      const fechaEventoStr = fechaSolo(evento.fechaevento);
       return fechaEventoStr === dateStr;
     });
   };
@@ -911,8 +920,10 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
 
   const [token, setToken] = useState(null);
   const [userId, setUserId] = useState(null);
+  const [esCreador, setEsCreador] = useState(false);
 
-  const isReadOnly = true;
+  const puedeEditarComoAcademico = esCreador && String(userRole || '').toLowerCase() === 'academico';
+  const isReadOnly = mode !== 'reprogramar' && (String(estadoEvento || '').toLowerCase() !== 'pendiente' || !puedeEditarComoAcademico);
 
   const addRecursoTecnologico = () => setRecursosTecnologicos(prev => [...prev, { nombre: '', cantidad: '' }]);
   const removeRecursoTecnologico = (index) => setRecursosTecnologicos(prev => prev.filter((_, i) => i !== index));
@@ -1076,7 +1087,7 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
 
   const verificarConflictoHorario = (fechaHora) => {
     const fechaFormateada = dayjs(fechaHora).format('YYYY-MM-DD');
-    const eventosEnMismaFecha = eventos.filter(evento => dayjs(evento.fechaevento).format('YYYY-MM-DD') === fechaFormateada);
+    const eventosEnMismaFecha = eventos.filter(evento => fechaSolo(evento.fechaevento) === fechaFormateada);
     return eventosEnMismaFecha.filter(evento => {
       const horaEvento = parseHoraEvento(evento.horaevento);
       if (!horaEvento) return false;
@@ -1161,7 +1172,7 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
         const res = await axios.get(`${API_BASE_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const currentUserId = res.data.idusuario || null;
+        const currentUserId = res.data.id || res.data.idusuario || null;
         
         // Obtener datos del evento para verificar creador
         const eventoRes = await axios.get(`${API_BASE_URL}/eventos/${idevento}`, {
@@ -1171,9 +1182,9 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
         
         // El evento tiene creador en diferentes campos dependiendo del backend
         const creatorId = apiData.idacademico || apiData.idadministrador || 
-                         (apiData.creador ? apiData.creador.id : null);
+                         apiData.creador?.id || apiData.creador?.idusuario || null;
         
-        setEsCreador(String(currentUserId) === String(creatorId));
+        setEsCreador(!!currentUserId && String(currentUserId) === String(creatorId));
       } catch (error) {
         console.error('Error verificando creador:', error);
         setEsCreador(false);

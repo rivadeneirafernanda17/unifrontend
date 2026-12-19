@@ -1536,9 +1536,7 @@ const ProyectoEvento = () => {
   const handleResultadoChange = (key, value) => setResultadosEsperados(prev => ({ ...prev, [key]: value }));
   
   const handlePresupuestoChange = (items, setItems, index, field, value) => {
-    const nuevosItems = [...items];
-    nuevosItems[index][field] = value;
-    setItems(nuevosItems);
+    setItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
   };
   
   const agregarFilaPresupuesto = (setItems) => setItems(prev => [...prev, { key: `item-${Date.now()}`, descripcion: '', cantidad: '', precio: '' }]);
