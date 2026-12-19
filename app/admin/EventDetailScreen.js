@@ -191,6 +191,11 @@ const TimePicker = ({ value, onChange, editable = true }) => {
   const [inputM, setInputM] = useState('');
   const h = dayjs(value).hour();
   const m = dayjs(value).minute();
+  useEffect(() => {
+    const d = dayjs(value);
+    setInputH(String(d.hour()).padStart(2, '0'));
+    setInputM(String(d.minute()).padStart(2, '0'));
+  }, [value]);
   const pad = (n) => String(n).padStart(2, '0');
   const apply = (newH, newM) => {
     const d = new Date(value);
@@ -764,7 +769,7 @@ const ConflictModal = ({
                 {formatHoraEvento(conflictoDetectado.horaevento)} - {conflictoDetectado.lugarevento}
               </Text>
             </View>
-            <Text style={styles.modalWarning}>Se recomienda mantener al menos 2 horas de separación entre eventos.</Text>
+            <Text style={styles.modalWarning}>La hora ya se aplicó. Se recomienda mantener al menos 2 horas de separación entre eventos.</Text>
           </View>
         )}
         <View style={styles.modalButtons}>
@@ -1108,13 +1113,12 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
     const [pendingClockTime, setPendingClockTime] = useState(null);
   const handleClockTimeChange = (newDate) => {
     if (isReadOnly) return;
+    setFechaHoraSeleccionada(newDate);
     const conflictos = verificarConflictoHorario(newDate);
     if (conflictos.length > 0) {
       setPendingClockTime(newDate);
       setConflictoDetectado(conflictos[0]);
       setShowConflictModal(true);
-    } else {
-      setFechaHoraSeleccionada(newDate);
     }
   };
 
