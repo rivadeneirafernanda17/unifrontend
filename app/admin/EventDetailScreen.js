@@ -191,6 +191,9 @@ const TimePicker = ({ value, onChange, editable = true }) => {
   const [inputM, setInputM] = useState('');
   const h = dayjs(value).hour();
   const m = dayjs(value).minute();
+  useEffect(() => {
+    console.log('[TimePicker] value:', value?.toString(), 'hora:', h, 'min:', m);
+  }, [value]);
   const pad = (n) => String(n).padStart(2, '0');
   const apply = (newH, newM) => {
     const d = new Date(value);
