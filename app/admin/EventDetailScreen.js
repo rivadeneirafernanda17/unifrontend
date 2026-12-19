@@ -739,8 +739,9 @@ const ConflictModal = ({
   setShowConflictModal, 
   conflictoDetectado, 
   setConflictoDetectado,
+  setPendingClockTime,
   onConfirm
- }) => (
+}) => (
   <Modal
     visible={showConflictModal}
     transparent={true}
@@ -767,7 +768,11 @@ const ConflictModal = ({
           </View>
         )}
         <View style={styles.modalButtons}>
-          <TouchableOpacity style={styles.modalButtonSecondary} onPress={() => setShowConflictModal(false)}>
+          <TouchableOpacity style={styles.modalButtonSecondary} onPress={() => {
+            setShowConflictModal(false);
+            setConflictoDetectado(null);
+            setPendingClockTime?.(null);
+          }}>
             <Text style={styles.modalButtonSecondaryText}>Elegir otra hora</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.modalButtonPrimary} onPress={() => {
@@ -1029,7 +1034,7 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
     if (!authToken || authToken === 'null' || authToken === '') return;
     try {
       await axios.patch(`${API_BASE_URL}/notificaciones/${notificationId}/read`, {}, { headers: { Authorization: `Bearer ${authToken}` } });
-      setNotifications(prev => prev.map(n => n.idusuario === notificationId ? { ...n, read: true, estado: 'leido' } : n));
+      setNotifications(prev => prev.map(n => n.id === notificationId ? { ...n, read: true, estado: 'leido' } : n));
       setUnreadCount(prev => Math.max(0, prev - 1));
     } catch (error) {
       console.error('Error al marcar notificación como leída:', error);
@@ -1087,14 +1092,17 @@ const [horaSeleccionada, setHoraSeleccionada] = useState(new Date());
 
   const verificarConflictoHorario = (fechaHora) => {
     const fechaFormateada = dayjs(fechaHora).format('YYYY-MM-DD');
-    const eventosEnMismaFecha = eventos.filter(evento => fechaSolo(evento.fechaevento) === fechaFormateada);
+    const eventosEnMismaFecha = eventos.filter(evento => {
+      const eventoId = evento.idevento ?? evento.id;
+      return eventoId == null || String(eventoId) !== String(idevento);
+    }).filter(evento => fechaSolo(evento.fechaevento) === fechaFormateada);
     return eventosEnMismaFecha.filter(evento => {
       const horaEvento = parseHoraEvento(evento.horaevento);
       if (!horaEvento) return false;
 
       const sel = dayjs(fechaHora).startOf('day');
       const horaSeleccionada = sel.hour(dayjs(fechaHora).hour()).minute(dayjs(fechaHora).minute());
-      return Math.abs(horaEvento.diff(horaSeleccionada, 'minutes')) < 240;
+      return Math.abs(horaEvento.diff(horaSeleccionada, 'minutes')) < 120;
     });
   };
     const [pendingClockTime, setPendingClockTime] = useState(null);
@@ -1219,13 +1227,16 @@ const populateFormFromApi = (apiData) => {
 
   // Fecha y hora
   if (apiData.fechaevento) {
-    const fecha = dayjs(apiData.fechaevento);
-    const horaParts = (apiData.horaevento || '00:00:00').split(':');
-    const hora = parseInt(horaParts[0]) || 0;
-    const min = parseInt(horaParts[1]) || 0;
-    const fechaHora = fecha.hour(hora).minute(min).second(0).toDate();
-    setFechaHoraSeleccionada(fechaHora);
-    setHoraSeleccionada(fechaHora);
+    const fechaPart = fechaSolo(apiData.fechaevento);
+    const [year, month, day] = fechaPart.split('-').map(Number);
+    if (year && month && day) {
+      const horaParts = (apiData.horaevento || '00:00:00').split(':');
+      const hora = parseInt(horaParts[0]) || 0;
+      const min = parseInt(horaParts[1]) || 0;
+      const fechaHora = new Date(year, month - 1, day, hora, min, 0, 0);
+      setFechaHoraSeleccionada(fechaHora);
+      setHoraSeleccionada(fechaHora);
+    }
   }
 
   // Clasificación (Soporte para objeto anidado o llave plana)
@@ -1390,7 +1401,7 @@ useEffect(() => {
 
   useEffect(() => {
     const selectedDateStr = dayjs(fechaHoraSeleccionada).format('YYYY-MM-DD');
-    const eventsDelDia = eventos.filter(e => e.fechaevento === selectedDateStr);
+    const eventsDelDia = eventos.filter(e => fechaSolo(e.fechaevento) === selectedDateStr);
     setEventosDelDia(eventsDelDia);
   }, [eventos, fechaHoraSeleccionada]);
 
@@ -1413,9 +1424,7 @@ useEffect(() => {
   const handleResultadoChange = (key, value) => setResultadosEsperados(prev => ({ ...prev, [key]: value }));
 
   const handlePresupuestoChange = (items, setItems, index, field, value) => {
-    const nuevosItems = [...items];
-    nuevosItems[index][field] = value;
-    setItems(nuevosItems);
+    setItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
   };
 
   const agregarFilaPresupuesto = (setItems) => setItems(prev => [...prev, { key: `item-${Date.now()}`, descripcion: '', cantidad: '', precio: '' }]);
@@ -2168,6 +2177,7 @@ if (!tieneAlgunObjetivo) newErrors.objetivos = 'Selecciona al menos un objetivo.
       setShowConflictModal={setShowConflictModal}
       conflictoDetectado={conflictoDetectado}
       setConflictoDetectado={setConflictoDetectado}
+      setPendingClockTime={setPendingClockTime}
       onConfirm={() => {           // <-- nuevo prop
         if (pendingClockTime) {
           setFechaHoraSeleccionada(pendingClockTime);
