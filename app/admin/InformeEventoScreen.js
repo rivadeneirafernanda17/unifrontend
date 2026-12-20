@@ -130,10 +130,37 @@ const PhaseTimeline = ({ current }) => {
   );
 };
 
+const parseLocalDate = (dateString) => {
+  if (!dateString) return null;
+  if (dateString instanceof Date) return isNaN(dateString.getTime()) ? null : dateString;
+
+  const s = String(dateString);
+  const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (ymd) {
+    const d = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  if (s.includes('/')) {
+    const parts = s.split('/');
+    if (parts.length === 3) {
+      const [day, month, year] = parts.map(Number);
+      if (![day, month, year].some(isNaN)) {
+        const d = new Date(year, month - 1, day);
+        return isNaN(d.getTime()) ? null : d;
+      }
+    }
+  }
+
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 const formatDate = (dateString) => {
   if (!dateString) return 'No especificada';
   try {
-    const date = new Date(dateString);
+    const date = parseLocalDate(dateString);
+    if (!date) return dateString;
     return date.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
   } catch { return dateString; }
 };
@@ -442,7 +469,8 @@ const InformeEventoScreen = () => {
     const formatDateHtml = (dateString) => {
       if (!dateString) return 'No especificada';
       try {
-        const date = new Date(dateString);
+        const date = parseLocalDate(dateString);
+        if (!date) return dateString;
         return date.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
       } catch { return dateString; }
     };

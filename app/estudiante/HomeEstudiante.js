@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Alert,
-  StatusBar, FlatList, ActivityIndicator, Platform, Modal, TextInput, Image
+  StatusBar, FlatList, ActivityIndicator, Platform, Modal, TextInput, Image, ScrollView
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
