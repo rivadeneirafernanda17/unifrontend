@@ -152,7 +152,8 @@ const EventCards = ({ data, onPrint }) => {
                 </View>
               </View>
 
-              {approved && (
+              {/* ✅ CORRECCIÓN: Ahora imprime si está Aprobado O Finalizado */}
+              {(approved || finalized) && (
                 <TouchableOpacity style={styles.printBtn} onPress={() => onPrint(row.id)}>
                   <Ionicons name="print-outline" size={13} color={COLORS.primary} />
                   <Text style={styles.printBtnText}>Imprimir evento</Text>
@@ -330,7 +331,8 @@ const EventTable = ({ data, onPrint }) => {
                 </View>
               </View>
               <View style={[styles.tableTd, styles.colAccion]}>
-                {approved ? (
+                {/* ✅ CORRECCIÓN: Ahora imprime si está Aprobado O Finalizado */}
+                {(approved || finalized) ? (
                   <TouchableOpacity style={styles.cellPrintBtn} onPress={() => onPrint(row.id)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Imprimir ${row.title}`}>
                     <Ionicons name="print-outline" size={15} color={COLORS.primary} />
                     <Text numberOfLines={1} style={styles.cellPrintBtnText}>Imprimir</Text>
@@ -906,7 +908,6 @@ const Daf = () => {
         </Section>
       </ScrollView>
 
-      {/* Modales y Dock (sin cambios en su lógica interna, solo se mantiene la estructura) */}
       {showNotifications && (
         <View style={styles.overlay}>
           <View style={styles.notifModal}>
