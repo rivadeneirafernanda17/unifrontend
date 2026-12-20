@@ -9,11 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {useTheme} from '../../context/ThemeContext'
+import { useTheme } from '../../context/ThemeContext';
 
-
-//const API_BASE_URL =  'https://evento.cidtec-uc.com';
-//const API_BASE_URL =  'https://unifrontend.onrender.com';
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://unibackend-production-8e63e137.up.railway.app';
 const TOKEN_KEY = 'adminAuthToken';
 const BOT_USERNAME = 'EventUniBot';
@@ -94,7 +91,6 @@ const Section = ({ title, subtitle, children }) => (
   </View>
 );
 
-
 const MONTHS_SHORT = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 
 const EventCards = ({ data, onPrint }) => {
@@ -102,8 +98,7 @@ const EventCards = ({ data, onPrint }) => {
     return (
       <View style={styles.emptyTable}>
         <Ionicons name="calendar-outline" size={40} color={COLORS.textTertiary} />
-        <Text style={styles.emptyTableText}>No hay eventos próximos disponibles</Text>
-        <Text style={styles.emptyTableSubText}>Todos los eventos con fecha pasada están ocultos</Text>
+        <Text style={styles.emptyTableText}>No hay eventos disponibles</Text>
       </View>
     );
   }
@@ -112,23 +107,30 @@ const EventCards = ({ data, onPrint }) => {
     <View style={{ gap: 12 }}>
       {data.map((row) => {
         const approved = row.state === 'Aprobado';
+        const finalized = row.state === 'Finalizado';
+        const pending = !approved && !finalized;
+        
         const [day, month] = (row.date || '').split('/');
         const monthLabel = MONTHS_SHORT[parseInt(month, 10) - 1] || '';
         const initials = row.creator === 'Desconocido'
           ? '?'
           : row.creator.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+          
+        let stateColor = pending ? '#FEF3C7' : (approved ? '#D1FAE5' : '#F3F4F6');
+        let textColor = pending ? COLORS.warning : (approved ? COLORS.success : COLORS.textSecondary);
+
         return (
-          <View key={row.id} style={[styles.eventCard, approved ? styles.eventCardApproved : styles.eventCardPending]}>
-            <View style={[styles.eventDateBlock, approved ? styles.eventDateBlockApproved : styles.eventDateBlockPending]}>
+          <View key={row.id} style={[styles.eventCard, approved ? styles.eventCardApproved : (finalized ? styles.eventCardFinalized : styles.eventCardPending)]}>
+            <View style={[styles.eventDateBlock, approved ? styles.eventDateBlockApproved : (finalized ? styles.eventDateBlockFinalized : styles.eventDateBlockPending)]}>
               <Text style={styles.eventDateDay}>{day || '–'}</Text>
               <Text style={styles.eventDateMonth}>{monthLabel}</Text>
             </View>
 
             <View style={styles.eventCardBody}>
               <View style={styles.eventCardTop}>
-                <View style={[styles.stateBadge, { backgroundColor: approved ? '#D1FAE5' : '#FEF3C7' }]}>
-                  <Text style={[styles.stateBadgeText, { color: approved ? COLORS.success : COLORS.warning }]}>
-                    {approved ? 'Aprobado' : 'Pendiente'}
+                <View style={[styles.stateBadge, { backgroundColor: stateColor }]}>
+                  <Text style={[styles.stateBadgeText, { color: textColor }]}>
+                    {row.state}
                   </Text>
                 </View>
                 <Text style={styles.eventCardId}>#{row.id}</Text>
@@ -143,8 +145,8 @@ const EventCards = ({ data, onPrint }) => {
                 </View>
                 <View style={styles.eventCardMetaDivider} />
                 <View style={[styles.eventCardMetaItem, { flex: 1 }]}>
-                  <View style={[styles.creatorAvatar, { backgroundColor: approved ? COLORS.success + '1F' : COLORS.warning + '2E' }]}>
-                    <Text style={[styles.creatorAvatarText, { color: approved ? COLORS.success : COLORS.warning }]}>{initials}</Text>
+                  <View style={[styles.creatorAvatar, { backgroundColor: approved ? COLORS.success + '1F' : (finalized ? COLORS.textSecondary + '1F' : COLORS.warning + '2E') }]}>
+                    <Text style={[styles.creatorAvatarText, { color: approved ? COLORS.success : (finalized ? COLORS.textSecondary : COLORS.warning) }]}>{initials}</Text>
                   </View>
                   <Text style={[styles.eventCardMetaText, { flexShrink: 1 }]} numberOfLines={1}>{row.creator}</Text>
                 </View>
@@ -194,8 +196,8 @@ const Fase2Calendar = ({ viewMonth, setViewMonth, daysMap, selectedDay, onSelect
     ...Array.from({ length: daysInMonth }, (_, i) => {
       const day = i + 1;
       const key = `${pad2(day)}/${pad2(m + 1)}/${y}`;
-      const info = daysMap[day] || { pendientes: 0, aprobados: 0 };
-      return { key, day, pendientes: info.pendientes, aprobados: info.aprobados, isToday: key === todayKey };
+      const info = daysMap[day] || { pendientes: 0, aprobados: 0, finalizados: 0 };
+      return { key, day, pendientes: info.pendientes, aprobados: info.aprobados, finalizados: info.finalizados, isToday: key === todayKey };
     }),
   ];
 
@@ -239,12 +241,14 @@ const Fase2Calendar = ({ viewMonth, setViewMonth, daysMap, selectedDay, onSelect
                 c.isToday && styles.calNumCircleToday,
                 selectedDay === c.key && styles.calNumCircleSelected,
                 (!c.isToday && selectedDay !== c.key && c.aprobados > 0) && styles.calNumCircleApproved,
+                (!c.isToday && selectedDay !== c.key && c.finalizados > 0 && c.aprobados === 0) && styles.calNumCircleFinalized,
               ]}>
                 <Text style={[
                   styles.calCellNum,
                   (c.isToday || selectedDay === c.key) && styles.calCellNumActive,
                   (!c.isToday && selectedDay !== c.key && c.aprobados > 0) && styles.calCellNumApproved,
-                  (!c.isToday && selectedDay !== c.key && c.aprobados === 0 && c.pendientes > 0) && styles.calCellNumPending,
+                  (!c.isToday && selectedDay !== c.key && c.finalizados > 0 && c.aprobados === 0) && styles.calCellNumFinalized,
+                  (!c.isToday && selectedDay !== c.key && c.aprobados === 0 && c.finalizados === 0 && c.pendientes > 0) && styles.calCellNumPending,
                 ]}>{c.day}</Text>
               </View>
             </TouchableOpacity>
@@ -258,6 +262,10 @@ const Fase2Calendar = ({ viewMonth, setViewMonth, daysMap, selectedDay, onSelect
         <View style={styles.calLegendItem}>
           <View style={styles.legendRingSample} />
           <Text style={styles.calLegendText}>Aprobado</Text>
+        </View>
+        <View style={styles.calLegendItem}>
+          <View style={[styles.legendRingSample, { borderColor: COLORS.textSecondary, backgroundColor: COLORS.textSecondary + '14' }]} />
+          <Text style={styles.calLegendText}>Finalizado</Text>
         </View>
         <View style={styles.calLegendItem}>
           <Text style={[styles.calLegendText, { color: COLORS.warning, fontWeight: '800' }]}>17</Text>
@@ -298,6 +306,13 @@ const EventTable = ({ data, onPrint }) => {
         </View>
         {data.map((row, idx) => {
           const approved = row.state === 'Aprobado';
+          const finalized = row.state === 'Finalizado';
+          const pending = !approved && !finalized;
+          
+          let chipBg = pending ? '#FEF3C7' : (approved ? '#D1FAE5' : '#F3F4F6');
+          let dotBg = pending ? COLORS.warning : (approved ? COLORS.success : COLORS.textSecondary);
+          let textColor = pending ? COLORS.warning : (approved ? COLORS.success : COLORS.textSecondary);
+
           return (
             <View key={row.id} style={[styles.tableRow, idx % 2 === 1 && styles.tableRowAlt]}>
               <Text style={[styles.tableTd, styles.colFecha]} numberOfLines={1}>{row.date}</Text>
@@ -307,10 +322,10 @@ const EventTable = ({ data, onPrint }) => {
                 <Text style={styles.tableTdStrong}>{row.creator}</Text>
               </Text>
               <View style={[styles.tableTd, styles.colEstado]}>
-                <View style={[styles.cellChip, { backgroundColor: approved ? '#D1FAE5' : '#FEF3C7' }]}>
-                  <View style={[styles.cellChipDot, { backgroundColor: approved ? COLORS.success : COLORS.warning }]} />
-                  <Text numberOfLines={1} style={[styles.cellChipText, { color: approved ? COLORS.success : COLORS.warning }]}>
-                    {approved ? 'Aprobado' : 'Pendiente'}
+                <View style={[styles.cellChip, { backgroundColor: chipBg }]}>
+                  <View style={[styles.cellChipDot, { backgroundColor: dotBg }]} />
+                  <Text numberOfLines={1} style={[styles.cellChipText, { color: textColor }]}>
+                    {row.state}
                   </Text>
                 </View>
               </View>
@@ -467,37 +482,30 @@ const Daf = () => {
     const totalGaps = CARD_MARGIN * (numColumns - 1);
     return { cardWidth: (availableWidth - totalGaps) / numColumns };
   }, [windowWidth]);
-  const {
-    colors,
-    colorScheme,
-    setTheme: setGlobalTheme,
-    setAccentColor: setGlobalAccentColor,
-  } = useTheme();
-  const [notifications, setNotifications]         = useState([]);
+  const { colors } = useTheme();
+  
+  const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [isBannerExpanded, setIsBannerExpanded]   = useState(false);
-  const [loadingDashboard, setLoadingDashboard]   = useState(true);
-  const [loadingEvents, setLoadingEvents]         = useState(true);
-  const [refreshing, setRefreshing]               = useState(false);
-  const [lastUpdated, setLastUpdated]             = useState(null);
-  const [allEvents, setAllEvents]                 = useState([]);
-  const [stats, setStats]                           = useState(null);
-  const [loadingReportes, setLoadingReportes]   = useState(false);
-  const [hiddenPastCount, setHiddenPastCount]     = useState(0);
+  const [isBannerExpanded, setIsBannerExpanded] = useState(false);
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
+  const [loadingEvents, setLoadingEvents] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [allEvents, setAllEvents] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loadingReportes, setLoadingReportes] = useState(false);
   const [themeColor, setThemeColor] = useState(colors?.primary || COLORS.primary);
 
   const [showTelegramModal, setShowTelegramModal] = useState(false);
   const [isTelegramLinked, setIsTelegramLinked] = useState(false);
   const [telegramUsername, setTelegramUsername] = useState('');
- const [userInfo, setUserInfo] = useState({
-    nombre: 'Cargando...',
-    email: ''
-  });
+  const [userInfo, setUserInfo] = useState({ nombre: 'Cargando...', email: '' });
+  
   const [dashboardStats, setDashboardStats] = useState([
-    { title: 'Usuarios Activos',      value: '–', icon: 'people-outline',        color: themeColor,  description: 'Cuentas habilitadas' },
-    { title: 'Eventos Totales',       value: '–', icon: 'calendar-outline',      color: themeColor,     description: 'Todos los eventos' },
-    { title: 'Contenidos Pendientes', value: '–', icon: 'document-text-outline', color: themeColor,  description: 'Esperando revisión' },
-    { title: 'Estabilidad Sistema',   value: '–', icon: 'pulse-outline',         color: themeColor,  description: 'Rendimiento del sistema' },
+    { title: 'Usuarios Activos', value: '–', icon: 'people-outline', color: themeColor, description: 'Cuentas habilitadas' },
+    { title: 'Eventos Totales', value: '–', icon: 'calendar-outline', color: themeColor, description: 'Todos los eventos' },
+    { title: 'Contenidos Pendientes', value: '–', icon: 'document-text-outline', color: themeColor, description: 'Esperando revisión' },
+    { title: 'Estabilidad Sistema', value: '–', icon: 'pulse-outline', color: themeColor, description: 'Rendimiento del sistema' },
   ]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -519,8 +527,9 @@ const Daf = () => {
         const m = parseInt(parts[1], 10) - 1;
         const y = parseInt(parts[2], 10);
         if (y === viewMonth.y && m === viewMonth.m && d >= 1) {
-          if (!map[d]) map[d] = { pendientes: 0, aprobados: 0 };
+          if (!map[d]) map[d] = { pendientes: 0, aprobados: 0, finalizados: 0 };
           if (e.state === 'Aprobado') map[d].aprobados += 1;
+          else if (e.state === 'Finalizado') map[d].finalizados += 1;
           else map[d].pendientes += 1;
         }
       }
@@ -529,75 +538,38 @@ const Daf = () => {
   }, [allEvents, viewMonth.y, viewMonth.m]);
 
   const displayedEvents = useMemo(() => {
-    const byDay = selectedDay
-      ? allEvents.filter(e => e.date === selectedDay)
-      : allEvents;
+    const byDay = selectedDay ? allEvents.filter(e => e.date === selectedDay) : allEvents;
     if (filtroEventos === 'aprobados') return byDay.filter(e => e.state === 'Aprobado');
-    if (filtroEventos === 'pendientes') return byDay.filter(e => e.state !== 'Aprobado');
+    if (filtroEventos === 'pendientes') return byDay.filter(e => e.state === 'Pendiente');
+    if (filtroEventos === 'finalizados') return byDay.filter(e => e.state === 'Finalizado');
     return byDay;
   }, [allEvents, selectedDay, filtroEventos]);
 
-    const cargarInfoUsuario = useCallback(async () => {
+  const cargarInfoUsuario = useCallback(async () => {
     try {
       const token = await getTokenAsync();
       if (!token) {
-        console.log('⚠️ No hay token, usando datos por defecto');
         setUserInfo({ nombre: params.nombre || 'Administrador DAF', email: '' });
         return;
       }
-
-      console.log('🔍 Solicitando perfil al backend...');
-      const response = await axios.get(`${API_BASE_URL}/profile`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-
-      console.log('📦 Datos CRUDOS del perfil:', response.data);
-
+      const response = await axios.get(`${API_BASE_URL}/profile`, { headers: { 'Authorization': `Bearer ${token}` } });
       const userData = response.data;
-      
-      // Intentamos obtener el nombre de varias formas posibles según como lo guarde tu backend
       const nombre = userData.nombre || userData.name || userData.username || 'Administrador DAF';
       const apellido1 = userData.apellidopat || userData.apellido_paterno || '';
       const apellido2 = userData.apellidomat || userData.apellido_materno || '';
-      
-      const nombreCompleto = `${nombre} ${apellido1} ${apellido2}`.trim();
-
-      setUserInfo({
-        nombre: nombreCompleto,
-        email: userData.email || 'Sin correo registrado'
-      });
-      
-      console.log('✅ Usuario procesado:', nombreCompleto, '| Email:', userData.email);
+      setUserInfo({ nombre: `${nombre} ${apellido1} ${apellido2}`.trim(), email: userData.email || 'Sin correo registrado' });
     } catch (error) {
-      console.error('❌ Error al cargar info del usuario:', error.response?.data || error.message);
-      // Si falla, usamos los datos que vinieron por parámetros o un valor por defecto
-      setUserInfo({
-        nombre: params.nombre || 'Administrador DAF',
-        email: ''
-      });
+      setUserInfo({ nombre: params.nombre || 'Administrador DAF', email: '' });
     }
   }, [params.nombre]);
+
   const checkTelegramStatus = useCallback(async () => {
     try {
       const token = await getTokenAsync();
       if (!token) return;
-
-      const response = await axios.get(`${API_BASE_URL}/profile`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-
-      console.log('📱 Perfil recibido:', response.data);
-      console.log('🔗 telegram_chat_id:', response.data.telegram_chat_id);
-      console.log('🔗 telegram_username:', response.data.telegram_username);
-
+      const response = await axios.get(`${API_BASE_URL}/profile`, { headers: { 'Authorization': `Bearer ${token}` } });
       const chatId = response.data.telegram_chat_id;
-      const hasTelegram = chatId !== null && 
-                          chatId !== undefined && 
-                          chatId !== '' && 
-                          chatId !== 'null' &&
-                          chatId !== 'undefined';
-      
-      console.log('✅ Tiene Telegram vinculado:', hasTelegram);
+      const hasTelegram = chatId !== null && chatId !== undefined && chatId !== '' && chatId !== 'null' && chatId !== 'undefined';
       setIsTelegramLinked(hasTelegram);
       setTelegramUsername(response.data.telegram_username || '');
     } catch (error) {
@@ -606,45 +578,24 @@ const Daf = () => {
   }, []);
 
   const loadThemeColor = useCallback(async () => {
-  try {
-    const savedColor = await AsyncStorage.getItem('themeColor');
-    if (savedColor) {
-      setThemeColor(savedColor);
+    try {
+      const savedColor = await AsyncStorage.getItem('themeColor');
+      if (savedColor) setThemeColor(savedColor);
+    } catch (error) {
+      console.error('Error loading theme:', error);
     }
-  } catch (error) {
-    console.error('Error loading theme:', error);
-  }
-}, []);
-const saveThemeColor = useCallback(async (color) => {
-  try {
-    await AsyncStorage.setItem('themeColor', color);
-    setThemeColor(color);
-  } catch (error) {
-    console.error('Error saving theme:', error);
-  }
-}, []);
+  }, []);
 
   const unlinkTelegram = useCallback(async () => {
     try {
       const token = await getTokenAsync();
       if (!token) return;
-
-      await axios.put(
-        `${API_BASE_URL}/users/unlink-telegram`,
-        {},
-        { headers: { 'Authorization': `Bearer ${token}` } }
-      );
-
+      await axios.put(`${API_BASE_URL}/users/unlink-telegram`, {}, { headers: { 'Authorization': `Bearer ${token}` } });
       setIsTelegramLinked(false);
       setTelegramUsername('');
-      
-      if (Platform.OS === 'web') {
-        window.alert('✓ Telegram desvinculado correctamente');
-      } else {
-        Alert.alert('✓ Éxito', 'Telegram desvinculado correctamente');
-      }
+      if (Platform.OS === 'web') window.alert('✓ Telegram desvinculado correctamente');
+      else Alert.alert('✓ Éxito', 'Telegram desvinculado correctamente');
     } catch (error) {
-      console.error('Error al desvincular Telegram:', error);
       Alert.alert('Error', 'No se pudo desvincular Telegram');
     }
   }, []);
@@ -659,38 +610,30 @@ const saveThemeColor = useCallback(async (color) => {
 
       const [dashRes, eventsRes, notifsRes, daFUsersRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/dashboard/stats`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }),
-        axios.get(`${API_BASE_URL}/eventos`,          { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }),
-        axios.get(`${API_BASE_URL}/notificaciones`,   { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }).catch(() => ({ data: [] })),
-        axios.get(`${API_BASE_URL}/users/daf`,        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }).catch(() => ({ data: [] })),
+        axios.get(`${API_BASE_URL}/eventos`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }),
+        axios.get(`${API_BASE_URL}/notificaciones`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }).catch(() => ({ data: [] })),
+        axios.get(`${API_BASE_URL}/users/daf`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }).catch(() => ({ data: [] })),
       ]);
 
       const dafUsersRaw = Array.isArray(daFUsersRes.data) ? daFUsersRes.data : (daFUsersRes.data?.data || []);
       const dafActivos = dafUsersRaw.filter(u => !(u.habilitado === 0 || u.habilitado === false || u.habilitado === '0' || u.habilitado === 'false')).length;
-      setDafCounts({
-        total: dafUsersRaw.length,
-        activos: dafActivos,
-        inactivos: Math.max(0, dafUsersRaw.length - dafActivos),
-      });
+      setDafCounts({ total: dafUsersRaw.length, activos: dafActivos, inactivos: Math.max(0, dafUsersRaw.length - dafActivos) });
 
       const data = dashRes.data;
       setStats(data);
       const totalEvents = data.totalEvents || 0;
       const aprobados = data.estadoCounts?.aprobado || 0;
       const pendientes = data.estadoCounts?.pendiente || 0;
-      const rechazados = data.estadoCounts?.rechazado || 0;
       const tasaAprobacion = totalEvents > 0 ? Math.round((aprobados / totalEvents) * 100) : 0;
+      
       setDashboardStats([
-        { title: 'Usuarios Activos',      value: (data.activeUsers || 0).toLocaleString(),          icon: 'people-outline',        color: COLORS.primary,  description: 'Cuentas habilitadas' },
-        { title: 'Eventos Totales',       value: totalEvents.toString(),                              icon: 'calendar-outline',      color: COLORS.info,     description: 'Todos los eventos' },
-        { title: 'Tasa Aprobación',       value: `${tasaAprobacion}%`,                                 icon: 'checkmark-done-outline', color: COLORS.success,  description: 'Porcentaje de aprobación' },
-        { title: 'Tiempo Prom.',          value: `${data.tiempoPromedioAprobacion || 0}h`,            icon: 'time-outline',          color: COLORS.warning,  description: 'Tiempo promedio aprobación' },
-        { title: 'Pendientes',            value: pendientes.toString(),                                icon: 'hourglass-outline',     color: COLORS.warning,  description: 'Sin revisar', subtitle: 'Sin revisar' },
-        { title: 'Nuevos Usuarios',       value: (data.usuariosNuevosEsteMes || 0).toString(),        icon: 'person-add-outline',    color: COLORS.info,   description: 'Este mes', subtitle: 'Este mes' },
+        { title: 'Usuarios Activos', value: (data.activeUsers || 0).toLocaleString(), icon: 'people-outline', color: COLORS.primary, description: 'Cuentas habilitadas' },
+        { title: 'Eventos Totales', value: totalEvents.toString(), icon: 'calendar-outline', color: COLORS.info, description: 'Todos los eventos' },
+        { title: 'Tasa Aprobación', value: `${tasaAprobacion}%`, icon: 'checkmark-done-outline', color: COLORS.success, description: 'Porcentaje de aprobación' },
+        { title: 'Tiempo Prom.', value: `${data.tiempoPromedioAprobacion || 0}h`, icon: 'time-outline', color: COLORS.warning, description: 'Tiempo promedio aprobación' },
+        { title: 'Pendientes', value: pendientes.toString(), icon: 'hourglass-outline', color: COLORS.warning, description: 'Sin revisar' },
+        { title: 'Nuevos Usuarios', value: (data.usuariosNuevosEsteMes || 0).toString(), icon: 'person-add-outline', color: COLORS.info, description: 'Este mes' },
       ]);
-
-      // ─── 👇 FILTRO DE FECHAS PASADAS ───────────────────────────────────────
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
 
       const rawEvents = Array.isArray(eventsRes.data) ? eventsRes.data : [];
 
@@ -701,48 +644,42 @@ const saveThemeColor = useCallback(async (color) => {
             const s = e.fechaevento ? String(e.fechaevento) : '';
             if (!s) return null;
             const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-            const d = ymd
-              ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]))
-              : new Date(s);
+            const d = ymd ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])) : new Date(s);
             if (isNaN(d.getTime())) return null;
             d.setHours(0, 0, 0, 0);
             return d;
           })();
-          const eventDate = rawDate;
+
+          const estadoLower = (e.estado || '').toLowerCase();
+          let stateLabel = 'Pendiente';
+          if (estadoLower.includes('aprobado')) stateLabel = 'Aprobado';
+          else if (estadoLower.includes('finaliz') || estadoLower.includes('concluido') || estadoLower.includes('cerrado') || estadoLower.includes('terminado')) {
+            stateLabel = 'Finalizado';
+          }
 
           return {
             id: e.idevento,
             title: e.nombreevento || 'Sin título',
-            date: rawDate
-              ? rawDate.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
-              : 'N/A',
+            date: rawDate ? rawDate.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A',
             time: e.horaevento ? e.horaevento.substring(0, 5) : 'N/A',
-            state: e.estado?.toLowerCase().includes('aprobado') ? 'Aprobado' : 'Pendiente',
-            creator: e.academicoCreador
-              ? `${e.academicoCreador.nombre || ''} ${e.academicoCreador.apellidopat || ''}`.trim()
-              : 'Desconocido',
-            rawDate: eventDate,
+            state: stateLabel,
+            creator: e.academicoCreador ? `${e.academicoCreador.nombre || ''} ${e.academicoCreador.apellidopat || ''}`.trim() : 'Desconocido',
+            rawDate: rawDate,
           };
         });
 
-      const upcomingEvents = allPhase2.filter(e => {
-        if (!e.rawDate) return true;
-        return e.rawDate >= today;
-      });
-
-      const pastEventsCount = allPhase2.length - upcomingEvents.length;
-      setHiddenPastCount(pastEventsCount);
-
-      upcomingEvents.sort((a, b) => {
+      // Ordenar: Pendientes primero, luego Aprobados, luego Finalizados. Dentro del mismo estado, por fecha.
+      allPhase2.sort((a, b) => {
+        const stateOrder = { 'Pendiente': 1, 'Aprobado': 2, 'Finalizado': 3 };
+        if (stateOrder[a.state] !== stateOrder[b.state]) {
+          return stateOrder[a.state] - stateOrder[b.state];
+        }
         if (!a.rawDate) return 1;
         if (!b.rawDate) return -1;
         return a.rawDate - b.rawDate;
       });
 
-      const cleanEvents = upcomingEvents.map(({ rawDate, ...rest }) => rest);
-      setAllEvents(cleanEvents);
-      // ─── 👆 FIN DEL FILTRO ─────────────────────────────────────────────────
-
+      setAllEvents(allPhase2);
       setNotifications(Array.isArray(notifsRes.data) ? notifsRes.data : []);
       setLastUpdated(new Date());
 
@@ -790,18 +727,10 @@ const saveThemeColor = useCallback(async (color) => {
     else Alert.alert('En Desarrollo', 'Esta característica estará disponible próximamente.');
   };
 
-   const handleLogout = async () => {
+  const handleLogout = async () => {
     const performLogout = async () => {
       try {
         await deleteTokenAsync();
-        
-        setDashboardStats([
-          { title: 'Usuarios Activos', value: '—', icon: 'people-outline', color: COLORS.primary },
-          { title: 'Eventos Totales', value: '—', icon: 'calendar-outline', color: COLORS.info },
-          { title: 'Contenidos Pendientes', value: '—', icon: 'document-text-outline', color: COLORS.warning },
-          { title: 'Estabilidad Sistema', value: '—', icon: 'pulse-outline', color: COLORS.success },
-        ]);
-  
         router.replace('/');
       } catch (error) {
         console.error('Error al cerrar sesión:', error);
@@ -810,23 +739,12 @@ const saveThemeColor = useCallback(async (color) => {
     };
   
     if (Platform.OS === 'web') {
-      if (window.confirm('¿Está seguro que desea cerrar la sesión actual?')) {
-        await performLogout();
-      }
+      if (window.confirm('¿Está seguro que desea cerrar la sesión actual?')) await performLogout();
     } else {
-      Alert.alert(
-        'Confirmar Cierre de Sesión',
-        '¿Está seguro que desea cerrar la sesión actual?',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          { 
-            text: 'Cerrar Sesión', 
-            style: 'destructive', 
-            onPress: performLogout 
-          },
-        ],
-        { cancelable: true }
-      );
+      Alert.alert('Confirmar Cierre de Sesión', '¿Está seguro que desea cerrar la sesión actual?', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Cerrar Sesión', style: 'destructive', onPress: performLogout },
+      ], { cancelable: true });
     }
   };
 
@@ -859,7 +777,6 @@ const saveThemeColor = useCallback(async (color) => {
           dafCounts={dafCounts}
         />
 
-        {/* ── KPIs ── */}
         <Section title="Resumen de Actividad" subtitle="Métricas clave del sistema">
           {loadingDashboard ? (
             <View style={styles.loadingBox}>
@@ -875,7 +792,7 @@ const saveThemeColor = useCallback(async (color) => {
 
         <Section
           title="Eventos en Fase 2"
-          subtitle="Solo se muestran eventos desde hoy en adelante"
+          subtitle="Listado completo de eventos (Pendientes, Aprobados y Finalizados)"
         >
           {loadingEvents ? (
             <View style={styles.loadingBox}>
@@ -884,24 +801,15 @@ const saveThemeColor = useCallback(async (color) => {
             </View>
           ) : (
             <>
-              {hiddenPastCount > 0 && (
-                <View style={styles.hiddenPastBanner}>
-                  <Ionicons name="eye-off-outline" size={14} color={COLORS.textSecondary} />
-                  <Text style={styles.hiddenPastText}>
-                    {hiddenPastCount} evento{hiddenPastCount !== 1 ? 's' : ''} con fecha pasada {hiddenPastCount !== 1 ? 'ocultos' : 'oculto'}
-                  </Text>
-                </View>
-              )}
-
               <View style={styles.tableInfo}>
                 <Text style={styles.tableInfoText}>
-                  {displayedEvents.length} próximo{displayedEvents.length !== 1 ? 's' : ''}
+                  {displayedEvents.length} evento{displayedEvents.length !== 1 ? 's' : ''}
                 </Text>
                 <View style={styles.metricPills}>
                   <View style={[styles.metricPill, { backgroundColor: '#FEF3C7' }]}>
                     <Ionicons name="hourglass-outline" size={13} color={COLORS.warning} />
                     <Text style={[styles.metricPillValue, { color: COLORS.warning }]}>
-                      {displayedEvents.filter(e => e.state !== 'Aprobado').length}
+                      {displayedEvents.filter(e => e.state === 'Pendiente').length}
                     </Text>
                     <Text style={[styles.metricPillLabel, { color: COLORS.warning }]}>Pend.</Text>
                   </View>
@@ -911,6 +819,13 @@ const saveThemeColor = useCallback(async (color) => {
                       {displayedEvents.filter(e => e.state === 'Aprobado').length}
                     </Text>
                     <Text style={[styles.metricPillLabel, { color: COLORS.success }]}>Aprob.</Text>
+                  </View>
+                  <View style={[styles.metricPill, { backgroundColor: '#F3F4F6' }]}>
+                    <Ionicons name="checkmark-done-outline" size={13} color={COLORS.textSecondary} />
+                    <Text style={[styles.metricPillValue, { color: COLORS.textSecondary }]}>
+                      {displayedEvents.filter(e => e.state === 'Finalizado').length}
+                    </Text>
+                    <Text style={[styles.metricPillLabel, { color: COLORS.textSecondary }]}>Fin.</Text>
                   </View>
                 </View>
               </View>
@@ -928,6 +843,13 @@ const saveThemeColor = useCallback(async (color) => {
               <View style={styles.filterRow}>
                 <FilterChip label="Todos" count={allEvents.length} active={filtroEventos === 'todos'} onPress={() => setFiltroEventos('todos')} />
                 <FilterChip
+                  label="Pendientes"
+                  count={allEvents.filter(e => e.state === 'Pendiente').length}
+                  active={filtroEventos === 'pendientes'}
+                  color={COLORS.warning}
+                  onPress={() => setFiltroEventos('pendientes')}
+                />
+                <FilterChip
                   label="Aprobados"
                   count={allEvents.filter(e => e.state === 'Aprobado').length}
                   active={filtroEventos === 'aprobados'}
@@ -935,20 +857,18 @@ const saveThemeColor = useCallback(async (color) => {
                   onPress={() => setFiltroEventos('aprobados')}
                 />
                 <FilterChip
-                  label="Pendientes"
-                  count={allEvents.filter(e => e.state !== 'Aprobado').length}
-                  active={filtroEventos === 'pendientes'}
-                  color={COLORS.warning}
-                  onPress={() => setFiltroEventos('pendientes')}
+                  label="Finalizados"
+                  count={allEvents.filter(e => e.state === 'Finalizado').length}
+                  active={filtroEventos === 'finalizados'}
+                  color={COLORS.textSecondary}
+                  onPress={() => setFiltroEventos('finalizados')}
                 />
               </View>
 
               {selectedDay && (
                 <TouchableOpacity style={styles.selectedDayRow} onPress={() => setSelectedDay(null)} activeOpacity={0.7}>
                   <Ionicons name="calendar-outline" size={13} color={COLORS.primary} />
-                  <Text style={styles.selectedDayRowText} numberOfLines={1}>
-                    Eventos del {selectedDay}
-                  </Text>
+                  <Text style={styles.selectedDayRowText} numberOfLines={1}>Eventos del {selectedDay}</Text>
                   <Ionicons name="close-circle" size={16} color={COLORS.textTertiary} />
                 </TouchableOpacity>
               )}
@@ -986,6 +906,7 @@ const saveThemeColor = useCallback(async (color) => {
         </Section>
       </ScrollView>
 
+      {/* Modales y Dock (sin cambios en su lógica interna, solo se mantiene la estructura) */}
       {showNotifications && (
         <View style={styles.overlay}>
           <View style={styles.notifModal}>
@@ -1039,203 +960,89 @@ const saveThemeColor = useCallback(async (color) => {
         </View>
       )}
 
-{showTelegramModal && (
-  <Modal
-    visible={showTelegramModal}
-    transparent={true}
-    animationType="slide"
-    onRequestClose={() => setShowTelegramModal(false)}
-    accessibilityViewIsModal={true}
-  >
-    <View style={styles.telegramModalOverlay}>
-      <View style={styles.telegramModalContent}>
-        <View style={styles.telegramModalHeader}>
-          <View style={styles.telegramIconContainer}>
-            <Ionicons name="send" size={48} color="#0088cc" />
-          </View>
-          <Text style={styles.telegramModalTitle}>
-            {isTelegramLinked ? 'Telegram Vinculado ✓' : 'Vincular Telegram'}
-          </Text>
-          <TouchableOpacity 
-            onPress={() => setShowTelegramModal(false)} 
-            style={styles.telegramCloseButton}
-          >
-            <Ionicons name="close-circle" size={28} color={COLORS.textSecondary} />
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView 
-          style={styles.telegramModalScrollView}
-          showsVerticalScrollIndicator={true}
-          contentContainerStyle={styles.telegramModalScrollContent}
-        >
-          {isTelegramLinked ? (
-            <>
-              <View style={styles.telegramLinkedInfo}>
-                <Ionicons name="checkmark-circle" size={60} color={COLORS.success} />
-                <Text style={styles.telegramLinkedText}>
-                  Tu cuenta está vinculada con Telegram
-                </Text>
-                {telegramUsername && (
-                  <Text style={styles.telegramUsername}>
-                    @{telegramUsername}
-                  </Text>
+      {showTelegramModal && (
+        <Modal visible={showTelegramModal} transparent={true} animationType="slide" onRequestClose={() => setShowTelegramModal(false)} accessibilityViewIsModal={true}>
+          <View style={styles.telegramModalOverlay}>
+            <View style={styles.telegramModalContent}>
+              <View style={styles.telegramModalHeader}>
+                <View style={styles.telegramIconContainer}>
+                  <Ionicons name="send" size={48} color="#0088cc" />
+                </View>
+                <Text style={styles.telegramModalTitle}>{isTelegramLinked ? 'Telegram Vinculado ✓' : 'Vincular Telegram'}</Text>
+                <TouchableOpacity onPress={() => setShowTelegramModal(false)} style={styles.telegramCloseButton}>
+                  <Ionicons name="close-circle" size={28} color={COLORS.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={styles.telegramModalScrollView} showsVerticalScrollIndicator={true} contentContainerStyle={styles.telegramModalScrollContent}>
+                {isTelegramLinked ? (
+                  <>
+                    <View style={styles.telegramLinkedInfo}>
+                      <Ionicons name="checkmark-circle" size={60} color={COLORS.success} />
+                      <Text style={styles.telegramLinkedText}>Tu cuenta está vinculada con Telegram</Text>
+                      {telegramUsername && <Text style={styles.telegramUsername}>@{telegramUsername}</Text>}
+                    </View>
+                    <View style={styles.telegramBenefits}>
+                      <Text style={styles.telegramBenefitsTitle}>Recibirás notificaciones de:</Text>
+                      <View style={styles.telegramBenefitItem}>
+                        <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+                        <Text style={styles.telegramBenefitText}>Aprobación de eventos</Text>
+                      </View>
+                      <View style={styles.telegramBenefitItem}>
+                        <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+                        <Text style={styles.telegramBenefitText}>Rechazo de eventos (con motivo)</Text>
+                      </View>
+                      <View style={styles.telegramBenefitItem}>
+                        <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+                        <Text style={styles.telegramBenefitText}>Recordatorios 3 días antes del evento</Text>
+                      </View>
+                    </View>
+                    <TouchableOpacity style={styles.telegramUnlinkButton} onPress={unlinkTelegram}>
+                      <Ionicons name="link-outline" size={20} color={COLORS.accent} />
+                      <Text style={styles.telegramUnlinkText}>Desvincular Telegram</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <>
+                    <View style={styles.telegramQRContainer}>
+                      <Text style={styles.telegramQRTitle}>Escanea para vincular</Text>
+                      <View style={styles.telegramQRCode}>
+                        <Image source={{ uri: `https://api.qrserver.com/v1/create-qr-code/?size=320x320&qzone=2&data=${encodeURIComponent(`https://t.me/${BOT_USERNAME}`)}` }} style={{ width: 160, height: 160 }} resizeMode="contain" />
+                      </View>
+                      <Text style={styles.telegramQRSubtitle}>O toca el botón para abrir</Text>
+                    </View>
+                    <TouchableOpacity style={styles.telegramOpenButton} onPress={() => {
+                      const url = `https://t.me/${BOT_USERNAME}`;
+                      if (Platform.OS === 'web') window.open(url, '_blank');
+                      else {
+                        import('expo-linking').then(({ default: Linking }) => {
+                          Linking.openURL(url).catch(() => Alert.alert('Telegram no instalado', 'Instala Telegram para continuar', [{ text: 'Cancelar' }, { text: 'Instalar', onPress: () => Linking.openURL('https://telegram.org/dl') }]));
+                        });
+                      }
+                    }}>
+                      <Ionicons name="send" size={20} color={COLORS.white} />
+                      <Text style={styles.telegramOpenButtonText}>Abrir Bot en Telegram</Text>
+                    </TouchableOpacity>
+                    <View style={styles.telegramSteps}>
+                      <Text style={styles.telegramStepsTitle}>Pasos a seguir:</Text>
+                      <View style={styles.telegramStep}><View style={styles.telegramStepNumber}><Text style={styles.telegramStepNumberText}>1</Text></View><Text style={styles.telegramStepText}>Abre el bot en Telegram (escanea o toca el botón)</Text></View>
+                      <View style={styles.telegramStep}><View style={styles.telegramStepNumber}><Text style={styles.telegramStepNumberText}>2</Text></View><Text style={styles.telegramStepText}>Envía el comando <Text style={styles.telegramCommand}>/start</Text></Text></View>
+                      <View style={styles.telegramStep}><View style={styles.telegramStepNumber}><Text style={styles.telegramStepNumberText}>3</Text></View><Text style={styles.telegramStepText}>El bot te pedirá tu email institucional</Text></View>
+                      <View style={styles.telegramStep}><View style={styles.telegramStepNumber}><Text style={styles.telegramStepNumberText}>4</Text></View><Text style={styles.telegramStepText}>Envía tu email y listo ✓</Text></View>
+                    </View>
+                    <TouchableOpacity style={styles.telegramRefreshButton} onPress={() => { checkTelegramStatus(); Alert.alert('Verificando...', 'Si ya vinculaste en Telegram, presiona nuevamente para actualizar'); }}>
+                      <Ionicons name="refresh-outline" size={20} color={COLORS.white} />
+                      <Text style={styles.telegramRefreshText}>Ya vinculé mi cuenta</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
-              </View>
-
-              <View style={styles.telegramBenefits}>
-                <Text style={styles.telegramBenefitsTitle}>
-                  Recibirás notificaciones de:
-                </Text>
-                <View style={styles.telegramBenefitItem}>
-                  <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
-                  <Text style={styles.telegramBenefitText}>
-                    Aprobación de eventos
-                  </Text>
-                </View>
-                <View style={styles.telegramBenefitItem}>
-                  <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
-                  <Text style={styles.telegramBenefitText}>
-                    Rechazo de eventos (con motivo)
-                  </Text>
-                </View>
-                <View style={styles.telegramBenefitItem}>
-                  <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
-                  <Text style={styles.telegramBenefitText}>
-                    Recordatorios 3 días antes del evento
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity 
-                style={styles.telegramUnlinkButton}
-                onPress={unlinkTelegram}
-              >
-                <Ionicons name="link-outline" size={20} color={COLORS.accent} />
-                <Text style={styles.telegramUnlinkText}>Desvincular Telegram</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <View style={styles.telegramQRContainer}>
-                <Text style={styles.telegramQRTitle}>
-                  Escanea para vincular
-                </Text>
-                <View style={styles.telegramQRCode}>
-                  <Image
-                    source={{ uri: `https://api.qrserver.com/v1/create-qr-code/?size=320x320&qzone=2&data=${encodeURIComponent(`https://t.me/${BOT_USERNAME}`)}` }}
-                    style={{ width: 160, height: 160 }}
-                    resizeMode="contain"
-                  />
-                </View>
-                <Text style={styles.telegramQRSubtitle}>
-                  O toca el botón para abrir
-                </Text>
-              </View>
-
-              <TouchableOpacity 
-                style={styles.telegramOpenButton}
-                onPress={() => {
-                  const url = `https://t.me/${BOT_USERNAME}`;
-                  if (Platform.OS === 'web') {
-                    window.open(url, '_blank');
-                  } else {
-                    import('expo-linking').then(({ default: Linking }) => {
-                      Linking.openURL(url).catch(() => {
-                        Alert.alert(
-                          'Telegram no instalado',
-                          'Instala Telegram para continuar',
-                          [
-                            { text: 'Cancelar' },
-                            { 
-                              text: 'Instalar', 
-                              onPress: () => Linking.openURL('https://telegram.org/dl')
-                            }
-                          ]
-                        );
-                      });
-                    });
-                  }
-                }}
-              >
-                <Ionicons name="send" size={20} color={COLORS.white} />
-                <Text style={styles.telegramOpenButtonText}>
-                  Abrir Bot en Telegram
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.telegramSteps}>
-                <Text style={styles.telegramStepsTitle}>
-                  Pasos a seguir:
-                </Text>
-                
-                <View style={styles.telegramStep}>
-                  <View style={styles.telegramStepNumber}>
-                    <Text style={styles.telegramStepNumberText}>1</Text>
-                  </View>
-                  <Text style={styles.telegramStepText}>
-                    Abre el bot en Telegram (escanea o toca el botón)
-                  </Text>
-                </View>
-
-                <View style={styles.telegramStep}>
-                  <View style={styles.telegramStepNumber}>
-                    <Text style={styles.telegramStepNumberText}>2</Text>
-                  </View>
-                  <Text style={styles.telegramStepText}>
-                    Envía el comando <Text style={styles.telegramCommand}>/start</Text>
-                  </Text>
-                </View>
-
-                <View style={styles.telegramStep}>
-                  <View style={styles.telegramStepNumber}>
-                    <Text style={styles.telegramStepNumberText}>3</Text>
-                  </View>
-                  <Text style={styles.telegramStepText}>
-                    El bot te pedirá tu email institucional
-                  </Text>
-                </View>
-
-                <View style={styles.telegramStep}>
-                  <View style={styles.telegramStepNumber}>
-                    <Text style={styles.telegramStepNumberText}>4</Text>
-                  </View>
-                  <Text style={styles.telegramStepText}>
-                    Envía tu email y listo ✓
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity 
-                style={styles.telegramRefreshButton}
-                onPress={() => {
-                  checkTelegramStatus();
-                  Alert.alert(
-                    'Verificando...',
-                    'Si ya vinculaste en Telegram, presiona nuevamente para actualizar'
-                  );
-                }}
-              >
-                <Ionicons name="refresh-outline" size={20} color={COLORS.white} />
-                <Text style={styles.telegramRefreshText}>
-                  Ya vinculé mi cuenta
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </ScrollView>
-      </View>
-    </View>
-  </Modal>
-)}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      )}
 
       {isBannerExpanded && (
-        <Pressable
-          style={styles.dockOverlay}
-          onPress={() => setIsBannerExpanded(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Cerrar menú"
-        />
+        <Pressable style={styles.dockOverlay} onPress={() => setIsBannerExpanded(false)} accessibilityRole="button" accessibilityLabel="Cerrar menú" />
       )}
       <MinimalBottomDock
         onLogout={handleLogout}
@@ -1247,14 +1054,9 @@ const saveThemeColor = useCallback(async (color) => {
   );
 };
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-// NOTE: This is a module-level constant, so it CANNOT reference component state
-// like `themeColor`. All dynamic accent-color usage below uses COLORS.primary
-// as a safe static fallback instead of the undefined `themeColor` variable.
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   scrollView: { flex: 1 },
-
   hero: {
     width: '100%', paddingHorizontal: 20,
     paddingTop: (StatusBar.currentHeight || 40) + 18, paddingBottom: 22,
@@ -1306,245 +1108,46 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: COLORS.primary,
   },
   notifBadgeText: { color: COLORS.primary, fontSize: 10, fontWeight: '800' },
+  telegramModalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  telegramModalContent: { backgroundColor: COLORS.surface, borderRadius: 24, width: '100%', maxWidth: 500, maxHeight: '80%', overflow: 'hidden' },
+  telegramModalHeader: { alignItems: 'center', padding: 24, backgroundColor: '#E3F2FD', borderBottomWidth: 1, borderBottomColor: COLORS.border, position: 'relative' },
+  telegramIconContainer: { width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.white, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+  telegramModalTitle: { fontSize: 22, fontWeight: '700', color: COLORS.textPrimary, textAlign: 'center' },
+  telegramCloseButton: { position: 'absolute', top: 16, right: 16, padding: 4 },
+  telegramLinkedInfo: { alignItems: 'center', marginBottom: 24 },
+  telegramLinkedText: { fontSize: 16, fontWeight: '600', color: COLORS.textPrimary, marginTop: 12, textAlign: 'center' },
+  telegramUsername: { fontSize: 14, color: COLORS.textSecondary, marginTop: 4 },
+  telegramBenefits: { backgroundColor: COLORS.background, borderRadius: 12, padding: 16, marginBottom: 24 },
+  telegramBenefitsTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 12 },
+  telegramBenefitItem: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  telegramBenefitText: { fontSize: 14, color: COLORS.textSecondary },
+  telegramUnlinkButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 12, backgroundColor: COLORS.accent + '15', borderWidth: 1, borderColor: COLORS.accent },
+  telegramUnlinkText: { fontSize: 15, fontWeight: '600', color: COLORS.accent },
+  telegramQRContainer: { alignItems: 'center', marginBottom: 24, padding: 20, backgroundColor: COLORS.background, borderRadius: 16 },
+  telegramQRTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 16 },
+  telegramQRSubtitle: { fontSize: 13, color: COLORS.textSecondary },
+  telegramOpenButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 12, backgroundColor: '#0088cc', marginBottom: 20 },
+  telegramOpenButtonText: { fontSize: 15, fontWeight: '700', color: COLORS.white },
+  telegramSteps: { backgroundColor: COLORS.background, borderRadius: 12, padding: 16, marginBottom: 20 },
+  telegramStepsTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 12 },
+  telegramStep: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 12 },
+  telegramStepNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.primary, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  telegramStepNumberText: { fontSize: 12, fontWeight: '700', color: COLORS.white },
+  telegramStepText: { fontSize: 13, color: COLORS.textSecondary, flex: 1, lineHeight: 18 },
+  telegramCommand: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', backgroundColor: COLORS.primary + '20', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, fontWeight: '600', color: COLORS.primary },
+  telegramRefreshButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 12, backgroundColor: COLORS.primary, marginTop: 16 },
+  telegramRefreshText: { fontSize: 15, fontWeight: '600', color: COLORS.white },
+  telegramModalScrollView: { flex: 1 },
+  telegramModalScrollContent: { paddingBottom: 20 },
+  telegramQRCode: { padding: 12, backgroundColor: COLORS.white, borderRadius: 12, marginBottom: 12, alignSelf: 'center' },
 
-  telegramBell: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: COLORS.background,
-    position: 'relative',
-  },
-  telegramLinkedDot: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.success,
-    borderWidth: 1,
-    borderColor: COLORS.white,
-  },
-  telegramModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  telegramModalContent: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 24,
-    width: '100%',
-    maxWidth: 500,
-    maxHeight: '80%',
-    overflow: 'hidden',
-  },
-  telegramModalHeader: {
-    alignItems: 'center',
-    padding: 24,
-    backgroundColor: '#E3F2FD',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    position: 'relative',
-  },
-  telegramIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  telegramModalTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    textAlign: 'center',
-  },
-  telegramCloseButton: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    padding: 4,
-  },
-  
-  telegramLinkedInfo: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  telegramLinkedText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.textPrimary,
-    marginTop: 12,
-    textAlign: 'center',
-  },
-  telegramUsername: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    marginTop: 4,
-  },
-  telegramBenefits: {
-    backgroundColor: COLORS.background,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
-  },
-  telegramBenefitsTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 12,
-  },
-  telegramBenefitItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  telegramBenefitText: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  telegramUnlinkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: COLORS.accent + '15',
-    borderWidth: 1,
-    borderColor: COLORS.accent,
-  },
-  telegramUnlinkText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.accent,
-  },
-  telegramQRContainer: {
-    alignItems: 'center',
-    marginBottom: 24,
-    padding: 20,
-    backgroundColor: COLORS.background,
-    borderRadius: 16,
-  },
-  telegramQRTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 16,
-  },
-  
-  telegramQRSubtitle: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-  },
-  telegramOpenButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: '#0088cc',
-    marginBottom: 20,
-  },
-  telegramOpenButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.white,
-  },
-  telegramSteps: {
-    backgroundColor: COLORS.background,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
-  },
-  telegramStepsTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: 12,
-  },
-  telegramStep: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 12,
-  },
-  telegramStepNumber: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
-  },
-  telegramStepNumberText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.white,
-  },
-  telegramStepText: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    flex: 1,
-    lineHeight: 18,
-  },
-  telegramCommand: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    backgroundColor: COLORS.primary + '20',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 4,
-    fontWeight: '600',
-    color: COLORS.primary,
-  },
-  telegramRefreshButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
-    marginTop: 16,
-  },
-  telegramRefreshText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.white,
-  },
-  telegramModalScrollView: {
-  flex: 1,
-},
-telegramModalScrollContent: {
-  paddingBottom: 20, // Espacio extra al final
-},
-telegramModalBody: {
-  padding: 24,
-},
-telegramQRCode: {
-  padding: 12,
-  backgroundColor: COLORS.white,
-  borderRadius: 12,
-  marginBottom: 12,
-  alignSelf: 'center', // Centrado
-},
-
-  // Section
   section: { width: '100%', paddingHorizontal: 20, marginTop: 28 },
   sectionHeader: { marginBottom: 16, flexDirection: 'row', alignItems: 'center' },
   sectionAccent: { width: 4, height: 24, backgroundColor: COLORS.primary, borderRadius: 2, marginRight: 10 },
   sectionHeaderText: { flex: 1 },
   sectionTitle: { fontSize: 20, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 2 },
   sectionSubtitle: { fontSize: 13, color: COLORS.textSecondary },
-  sectionSub: { fontSize: 13, color: COLORS.textSecondary },
 
-  // KPIs
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CARD_MARGIN, justifyContent: 'space-between' },
   dashboardCard: {
     backgroundColor: COLORS.surface, borderRadius: 16, padding: 16, minHeight: 140,
@@ -1557,33 +1160,24 @@ telegramQRCode: {
   dashboardCardTitle: { fontSize: 14, fontWeight: '700', color: COLORS.textSecondary, marginBottom: 4 },
   dashboardCardDescription: { fontSize: 11, color: COLORS.textTertiary },
 
-  // Event Cards
   eventCard: {
     backgroundColor: COLORS.surface, borderRadius: 16, padding: 12,
-    flexDirection: 'row', gap: 12,
-    borderWidth: 1, marginBottom: 2,
+    flexDirection: 'row', gap: 12, borderWidth: 1, marginBottom: 2,
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08, shadowRadius: 6, elevation: 3,
   },
   eventCardApproved: { borderColor: '#A7F3D0' },
   eventCardPending: { borderColor: '#FDE68A' },
-  eventDateBlock: {
-    width: 58, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 10, alignSelf: 'flex-start',
-  },
+  eventCardFinalized: { borderColor: '#D1D5DB' },
+  eventDateBlock: { width: 58, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, alignSelf: 'flex-start' },
   eventDateBlockApproved: { backgroundColor: COLORS.primary },
   eventDateBlockPending: { backgroundColor: '#9A3300' },
+  eventDateBlockFinalized: { backgroundColor: COLORS.textSecondary },
   eventDateDay: { fontSize: 22, fontWeight: '800', color: '#fff', lineHeight: 26 },
   eventDateMonth: { fontSize: 10, fontWeight: '700', color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 2 },
   eventCardBody: { flex: 1 },
-  eventCardTop: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: 6,
-  },
-  eventCardTitle: {
-    fontSize: 15, fontWeight: '700', color: COLORS.textPrimary,
-    marginBottom: 8, lineHeight: 20,
-  },
+  eventCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  eventCardTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 8, lineHeight: 20 },
   eventCardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 },
   eventCardMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   eventCardMetaDivider: { width: 1, height: 12, backgroundColor: COLORS.border },
@@ -1598,7 +1192,6 @@ telegramQRCode: {
   },
   printBtnText: { color: COLORS.primary, fontSize: 12, fontWeight: '700' },
 
-  // Table info bar
   tableInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   tableInfoText: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
   metricPills: { flexDirection: 'row', gap: 8 },
@@ -1606,22 +1199,13 @@ telegramQRCode: {
   metricPillValue: { fontSize: 13, fontWeight: '800' },
   metricPillLabel: { fontSize: 11, fontWeight: '600' },
 
-  hiddenPastBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: '#FEF3C7', paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: 8, marginBottom: 10, borderWidth: 1, borderColor: '#FDE68A',
-  },
-  hiddenPastText: { fontSize: 12, color: COLORS.textSecondary, flex: 1 },
-
   stateBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
   stateBadgeText: { fontSize: 11, fontWeight: '700' },
   emptyTable: { alignItems: 'center', paddingVertical: 40 },
   emptyTableText: { marginTop: 10, fontSize: 14, color: COLORS.textTertiary },
-  emptyTableSubText: { marginTop: 4, fontSize: 12, color: COLORS.textTertiary, fontStyle: 'italic' },
   clearSelBtn: { marginTop: 12, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: COLORS.primary, borderRadius: 8 },
   clearSelBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
 
-  // Calendario Fase 2
   calCard: {
     backgroundColor: COLORS.surface, borderRadius: 14, padding: 10,
     borderWidth: 1, borderColor: COLORS.border, marginBottom: 12,
@@ -1639,14 +1223,17 @@ telegramQRCode: {
   calNumCircleToday: { backgroundColor: COLORS.primary },
   calNumCircleSelected: { backgroundColor: COLORS.textPrimary },
   calNumCircleApproved: { backgroundColor: COLORS.primaryLight, borderWidth: 1.5, borderColor: COLORS.primary },
+  calNumCircleFinalized: { backgroundColor: COLORS.textSecondary + '14', borderWidth: 1.5, borderColor: COLORS.textSecondary },
   calCellNum: { fontSize: 11, fontWeight: '600', color: COLORS.textPrimary },
   calCellNumActive: { color: '#fff', fontWeight: '800' },
   calCellNumApproved: { color: COLORS.primary, fontWeight: '800' },
+  calCellNumFinalized: { color: COLORS.textSecondary, fontWeight: '800' },
   calCellNumPending: { color: COLORS.warning, fontWeight: '700' },
   calLegend: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 8, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 8 },
   calLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   calLegendText: { fontSize: 10, color: COLORS.textSecondary, fontWeight: '600' },
   legendRingSample: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: COLORS.primary, backgroundColor: COLORS.primaryLight },
+  
   selectedDayRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: COLORS.primaryLight, borderRadius: 10,
@@ -1664,22 +1251,14 @@ telegramQRCode: {
   filterChipCount: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   filterChipCountText: { fontSize: 11, fontWeight: '800', color: COLORS.textSecondary },
 
-  // Tabla de eventos
   tableWrap: {
     backgroundColor: COLORS.surface, borderRadius: 14, overflow: 'hidden',
     borderWidth: 1, borderColor: COLORS.border, marginBottom: 12,
   },
   tableInner: { width: '100%' },
-  tableHead: {
-    flexDirection: 'row', backgroundColor: COLORS.primary,
-    paddingVertical: 9, paddingHorizontal: 10, gap: 8,
-  },
+  tableHead: { flexDirection: 'row', backgroundColor: COLORS.primary, paddingVertical: 9, paddingHorizontal: 10, gap: 8 },
   tableTh: { fontSize: 11, fontWeight: '800', color: '#fff', textTransform: 'uppercase', letterSpacing: 0.4 },
-  tableRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingVertical: 8, paddingHorizontal: 10,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
-  },
+  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   tableRowAlt: { backgroundColor: '#FAFAFB' },
   tableTd: { fontSize: 12, color: COLORS.textSecondary },
   tableTdStrong: { color: COLORS.textPrimary, fontWeight: '600' },
@@ -1701,7 +1280,6 @@ telegramQRCode: {
   cellPrintBtnText: { color: COLORS.primary, fontSize: 11, fontWeight: '700', flexShrink: 1 },
   cellMuted: { fontSize: 13, color: COLORS.textTertiary },
 
-  // Action cards
   toolsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: CARD_MARGIN, justifyContent: 'space-between' },
   toolCard: {
     backgroundColor: COLORS.surface, borderRadius: 16, padding: 14, minHeight: 130,
@@ -1715,20 +1293,12 @@ telegramQRCode: {
   toolBadgeText: { fontSize: 11, fontWeight: '700', color: COLORS.white },
 
   minimalDockLogoutButton: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.accent,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    marginBottom: 4,
+    flexDirection: 'row', backgroundColor: COLORS.accent, paddingVertical: 12,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 10, marginBottom: 4,
   },
   minimalDockLogoutButtonText: { color: COLORS.white, fontSize: 15, fontWeight: '600', marginLeft: 8 },
 
-  dockOverlay: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.35)', zIndex: 5,
-  },
+  dockOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.35)', zIndex: 5 },
   dock: {
     position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10,
     backgroundColor: COLORS.primary, borderTopLeftRadius: 20, borderTopRightRadius: 20,
@@ -1744,22 +1314,13 @@ telegramQRCode: {
   dockActions: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: 14, gap: 8 },
   dockActionBtn: { alignItems: 'center', paddingVertical: 8, width: '22%' },
   dockActionText: { fontSize: 11, fontWeight: '600', textAlign: 'center', marginTop: 4 },
-  dockLogout: {
-    flexDirection: 'row', backgroundColor: COLORS.accent, paddingVertical: 12,
-    alignItems: 'center', justifyContent: 'center', borderRadius: 10,
-  },
-  dockLogoutText: { color: COLORS.white, fontSize: 15, fontWeight: '600', marginLeft: 8 },
 
-  // Notifications
   overlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-start',
     paddingTop: (StatusBar.currentHeight || 0) + 10, zIndex: 1000,
   },
-  notifModal: {
-    backgroundColor: COLORS.white, marginHorizontal: 16, borderRadius: 16,
-    maxHeight: '72%', elevation: 10,
-  },
+  notifModal: { backgroundColor: COLORS.white, marginHorizontal: 16, borderRadius: 16, maxHeight: '72%', elevation: 10 },
   notifHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderColor: COLORS.border,
@@ -1768,15 +1329,11 @@ telegramQRCode: {
   markAllText: { fontSize: 13, color: COLORS.primary, fontWeight: '600' },
   notifEmpty: { alignItems: 'center', paddingVertical: 40 },
   notifEmptyText: { marginTop: 12, fontSize: 14, color: COLORS.textSecondary },
-  notifItem: {
-    flexDirection: 'row', alignItems: 'center', padding: 14,
-    borderBottomWidth: 1, borderColor: COLORS.border, gap: 12,
-  },
+  notifItem: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderColor: COLORS.border, gap: 12 },
   notifDot: { width: 10, height: 10, borderRadius: 5 },
   notifMsg: { fontSize: 14, color: COLORS.textPrimary, marginBottom: 3 },
   notifTime: { fontSize: 12, color: COLORS.textTertiary },
 
-  // Loading
   loadingBox: { alignItems: 'center', paddingVertical: 40 },
   loadingText: { marginTop: 10, fontSize: 14, color: COLORS.textSecondary },
 });
