@@ -460,9 +460,9 @@ const InformeEventoScreen = () => {
     }
   };
 
-  const addRow = (setter, rows) => {
+  const addRow = (setter, rows, kind = 'egreso') => {
     if (!Array.isArray(rows)) return;
-    setter([...rows, emptyEgresoRow()]);
+    setter([...rows, kind === 'ingreso' ? emptyIngresoRow() : emptyEgresoRow()]);
   };
   
   const removeRow = (setter, rows, index) => {
@@ -1402,14 +1402,14 @@ const InformeEventoScreen = () => {
 
         <Text style={styles.formSectionLabel}>III. Balance econ?mico</Text>
         <Text style={styles.formSubtitle}>
-          <Text style={{ fontWeight: '700', color: '#111827' }}>Egresos</Text> = gastos que tuvo el evento.{' '}
+          <Text style={{ fontWeight: '700', color: '#111827' }}>Egresos</Text> = dinero que sali? (costos del evento).{' '}
           <Text style={{ fontWeight: '700', color: '#111827' }}>Ingresos</Text> = dinero que recibi? el evento.{' '}
           <Text style={{ fontWeight: '700', color: '#111827' }}>Balance</Text> = ingresos - egresos.
         </Text>
 
         <View style={styles.summaryGrid}>
-          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Egresos planificados (gastos)</Text><Text style={styles.summaryValue}>Bs {Number(totalEgresosEsperado||0).toFixed(2)}</Text></View>
-          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Egresos reales (gastos)</Text><Text style={[styles.summaryValue, { color: COLORS.logout }]}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Egresos planificados</Text><Text style={styles.summaryValue}>Bs {Number(totalEgresosEsperado||0).toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Egresos reales</Text><Text style={[styles.summaryValue, { color: COLORS.logout }]}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
           <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Ingresos planificados (recibidos)</Text><Text style={styles.summaryValue}>Bs {Number(totalIngresosEsperado||0).toFixed(2)}</Text></View>
           <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Ingresos reales (recibidos)</Text><Text style={[styles.summaryValue, { color: COLORS.success }]}>Bs {totalIngresosReal.toFixed(2)}</Text></View>
           <View style={[styles.summaryItem, { borderColor: '#FED7AA', backgroundColor: '#FFF7ED' }]}><Text style={styles.summaryLabel}>Balance planificado</Text><Text style={[styles.summaryValue, { color: Number(balanceEsperado||0) >= 0 ? COLORS.success : COLORS.logout }]}>Bs {Number(balanceEsperado||0).toFixed(2)}</Text></View>
@@ -1418,27 +1418,27 @@ const InformeEventoScreen = () => {
 
         <View style={[styles.formNotice, { marginTop: 12, backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
           <Ionicons name="arrow-down-circle-outline" size={18} color={COLORS.primary} />
-          <Text style={[styles.formNoticeText, { color: '#9A3412' }]}>Abajo cargan los montos planificados. Si el evento ya pas?, ajusta aqu? los valores reales.</Text>
+          <Text style={[styles.formNoticeText, { color: '#9A3412' }]}>Abajo se cargan los montos planificados. Ajusta los valores reales (lo que s? pas?) antes de finalizar.</Text>
         </View>
 
-        <Text style={[styles.inputLabel, { marginTop: 4, fontSize: 15, fontWeight: '800', color: COLORS.darkText }]}>Egresos (gastos del evento)</Text>
-        <Text style={styles.formSubtitle}>Ejemplos: alquiler, refrigerio, transporte, material, impresi?n, etc.</Text>
+        <Text style={[styles.inputLabel, { marginTop: 4, fontSize: 15, fontWeight: '800', color: COLORS.darkText }]}>Egresos</Text>
+        <Text style={styles.formSubtitle}>Son las salidas de dinero del evento. Ejemplos: alquiler, refrigerio, transporte, material, impresi?n.</Text>
         {(egresosReales || []).map((row, idx) => (
           <View key={`er-${idx}`} style={styles.moneyRowCard}>
             <View style={styles.moneyRowHeader}>
-              <Text style={styles.moneyRowTitle}>Gasto {idx + 1}</Text>
+              <Text style={styles.moneyRowTitle}>Egreso {idx + 1}</Text>
               {modoEdicionInforme && canEditInforme && egresosReales.length > 1 && (
                 <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
               )}
             </View>
             {modoEdicionInforme && canEditInforme ? (
               <>
-                <Text style={styles.inputLabel}>Descripci?n del gasto</Text>
-                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Ej: Refrigerio" placeholderTextColor={COLORS.grayText} />
+                <Text style={styles.inputLabel}>Descripci?n del egreso</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Ej: Refrigerio / transporte" placeholderTextColor={COLORS.grayText} />
                 <View style={styles.moneyInputsRow}>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio unit. (Bs)</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
-                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total gasto</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(((Number(row.cantidad)||0) * (Number(row.precio_unitario)||0))).toFixed(2)}</Text></View></View>
                 </View>
               </>
             ) : (
@@ -1446,11 +1446,11 @@ const InformeEventoScreen = () => {
             )}
           </View>
         ))}
-        {modoEdicionInforme && canEditInforme && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar gasto</Text></TouchableOpacity>)}
+        {modoEdicionInforme && canEditInforme && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar egreso</Text></TouchableOpacity>)}
         <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total egresos reales</Text><Text style={[styles.totalSummaryValue, { color: COLORS.logout }]}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
 
-        <Text style={[styles.inputLabel, { marginTop: 18, fontSize: 15, fontWeight: '800', color: COLORS.darkText }]}>Ingresos (dinero recibido)</Text>
-        <Text style={styles.formSubtitle}>Ejemplos: inscripciones, auspicios, venta de entradas, aportes, etc. Si no hubo ingresos, d?jalo en 0.</Text>
+        <Text style={[styles.inputLabel, { marginTop: 18, fontSize: 15, fontWeight: '800', color: COLORS.darkText }]}>Ingresos</Text>
+        <Text style={styles.formSubtitle}>Es el dinero que recibi? el evento. Ejemplos: inscripciones, auspicios, venta de entradas, aportes. Si no hubo, d?jalo en 0.</Text>
         {(ingresosReales || []).map((row, idx) => (
           <View key={`ir-${idx}`} style={styles.moneyRowCard}>
             <View style={styles.moneyRowHeader}>
@@ -1466,7 +1466,7 @@ const InformeEventoScreen = () => {
                 <View style={styles.moneyInputsRow}>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio unit. (Bs)</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
-                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total ingreso</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(((Number(row.cantidad)||0) * (Number(row.precio_unitario)||0))).toFixed(2)}</Text></View></View>
                 </View>
               </>
             ) : (
