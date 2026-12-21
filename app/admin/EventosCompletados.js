@@ -216,13 +216,18 @@ const EventosCompletados = () => {
     });
   };
 
-  // Solo eventos Fase 3 completados (o finalizados/completados) + eventos recientes en ventana de informe
+  // Eventos finalizados/completados o eventos pasados que aún requieren informe
   const completedEvents = useMemo(() => {
-    return events.filter(e =>
-      ['finalizado', 'completado'].includes(String(e.estado || '').toLowerCase()) ||
-      ((e.idfase === 3 || String(e.idfase) === '3') && isEventPast(e)) ||
-      isInReportWindow(e)
-    );
+    return events.filter(e => {
+      const st = String(e.estado || '').toLowerCase();
+      if (['rechazado', 'cancelado', 'pendiente'].includes(st)) return false;
+      if (['finalizado', 'completado'].includes(st)) return true;
+      if ((e.idfase === 3 || String(e.idfase) === '3') && isEventPast(e)) return true;
+      if (isInReportWindow(e)) return true;
+      // Aprobado/vencido y ya pasó la fecha: permitir acceso al informe aunque hayan pasado >3 días
+      if (isEventPast(e) && ['aprobado', 'vencido'].includes(st)) return true;
+      return false;
+    });
   }, [events]);
 
   const faculties = useMemo(() => {
@@ -358,8 +363,10 @@ const EventosCompletados = () => {
             </View>
 
             <View style={styles.fase3Badge}>
-              <Ionicons name="trophy" size={12} color={COLORS.primary} />
-              <Text style={styles.fase3Text}>Fase 3</Text>
+              <Ionicons name={['finalizado', 'completado'].includes(String(item.estado || '').toLowerCase()) ? 'eye-outline' : 'create-outline'} size={12} color={COLORS.primary} />
+              <Text style={styles.fase3Text}>
+                {['finalizado', 'completado'].includes(String(item.estado || '').toLowerCase()) ? 'Ver informe' : 'Llenar informe'}
+              </Text>
             </View>
 
             <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />

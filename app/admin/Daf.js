@@ -640,7 +640,15 @@ const Daf = () => {
       const rawEvents = Array.isArray(eventsRes.data) ? eventsRes.data : [];
 
       const allPhase2 = rawEvents
-        .filter(e => e.idfase === 2)
+        .filter(e => {
+          const fase = Number(e.idfase);
+          const estado = String(e.estado || '').toLowerCase().trim();
+          const esFinalizado = ['finalizado', 'completado', 'concluido', 'cerrado', 'terminado'].some(s => estado.includes(s));
+          const esAprobado = estado.includes('aprobado');
+          const esPendiente = estado === 'pendiente' || (!esFinalizado && !esAprobado);
+          // Mostrar fase 2 y también finalizados/aprobados que ya avanzaron de fase
+          return fase === 2 || fase === 3 || esFinalizado || (esAprobado && (fase === 2 || fase === 3 || !e.idfase));
+        })
         .map(e => {
           const rawDate = (() => {
             const s = e.fechaevento ? String(e.fechaevento) : '';
@@ -652,10 +660,18 @@ const Daf = () => {
             return d;
           })();
 
-          const estadoLower = (e.estado || '').toLowerCase();
+          const estadoLower = (e.estado || '').toLowerCase().trim();
           let stateLabel = 'Pendiente';
-          if (estadoLower.includes('aprobado')) stateLabel = 'Aprobado';
-          else if (estadoLower.includes('finaliz') || estadoLower.includes('concluido') || estadoLower.includes('cerrado') || estadoLower.includes('terminado')) {
+          if (estadoLower === 'aprobado' || estadoLower.includes('aprobado')) stateLabel = 'Aprobado';
+          else if (
+            estadoLower === 'finalizado' ||
+            estadoLower === 'completado' ||
+            estadoLower.includes('finaliz') ||
+            estadoLower.includes('concluido') ||
+            estadoLower.includes('cerrado') ||
+            estadoLower.includes('terminado') ||
+            estadoLower.includes('complet')
+          ) {
             stateLabel = 'Finalizado';
           }
 
