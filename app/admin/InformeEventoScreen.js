@@ -385,18 +385,18 @@ const InformeEventoScreen = () => {
   const totalIngresosEsperado = event?.presupuesto?.total_ingresos || 0;
   const balanceEsperado = event?.presupuesto?.balance || 0;
   const esperadoCalc = {
-    segmento_esperado_estudiantes: esperadoCalc?.segmento_esperado_estudiantes ?? event?.segmento_esperado?.estudiantes,
-    segmento_esperado_docentes: esperadoCalc?.segmento_esperado_docentes ?? event?.segmento_esperado?.docentes,
-    segmento_esperado_publico_externo: esperadoCalc?.segmento_esperado_publico_externo ?? event?.segmento_esperado?.publico_externo,
-    segmento_esperado_influencers: esperadoCalc?.segmento_esperado_influencers ?? event?.segmento_esperado?.influencers,
-    segmento_esperado_otro_cantidad: esperadoCalc?.segmento_esperado_otro_cantidad ?? event?.segmento_esperado?.otro_cantidad,
-    objetivo_esperado_modelo_pedagogico: esperadoCalc?.objetivo_esperado_modelo_pedagogico ?? event?.objetivos_esperados?.modelo_pedagogico,
-    objetivo_esperado_posicionamiento: esperadoCalc?.objetivo_esperado_posicionamiento ?? event?.objetivos_esperados?.posicionamiento,
-    objetivo_esperado_internacionalizacion: esperadoCalc?.objetivo_esperado_internacionalizacion ?? event?.objetivos_esperados?.internacionalizacion,
-    objetivo_esperado_rsu: esperadoCalc?.objetivo_esperado_rsu ?? event?.objetivos_esperados?.rsu,
-    objetivo_esperado_fidelizacion: esperadoCalc?.objetivo_esperado_fidelizacion ?? event?.objetivos_esperados?.fidelizacion,
-    participacionEsperada: esperadoCalc?.participacionEsperada ?? event?.resultados?.participacion_esperada,
-    satisfaccionEsperada: esperadoCalc?.satisfaccionEsperada ?? event?.resultados?.satisfaccion_esperada,
+    segmento_esperado_estudiantes: esperado?.segmento_esperado_estudiantes ?? event?.segmento_esperado?.estudiantes,
+    segmento_esperado_docentes: esperado?.segmento_esperado_docentes ?? event?.segmento_esperado?.docentes,
+    segmento_esperado_publico_externo: esperado?.segmento_esperado_publico_externo ?? event?.segmento_esperado?.publico_externo,
+    segmento_esperado_influencers: esperado?.segmento_esperado_influencers ?? event?.segmento_esperado?.influencers,
+    segmento_esperado_otro_cantidad: esperado?.segmento_esperado_otro_cantidad ?? event?.segmento_esperado?.otro_cantidad,
+    objetivo_esperado_modelo_pedagogico: esperado?.objetivo_esperado_modelo_pedagogico ?? event?.objetivos_esperados?.modelo_pedagogico,
+    objetivo_esperado_posicionamiento: esperado?.objetivo_esperado_posicionamiento ?? event?.objetivos_esperados?.posicionamiento,
+    objetivo_esperado_internacionalizacion: esperado?.objetivo_esperado_internacionalizacion ?? event?.objetivos_esperados?.internacionalizacion,
+    objetivo_esperado_rsu: esperado?.objetivo_esperado_rsu ?? event?.objetivos_esperados?.rsu,
+    objetivo_esperado_fidelizacion: esperado?.objetivo_esperado_fidelizacion ?? event?.objetivos_esperados?.fidelizacion,
+    participacionEsperada: esperado?.participacionEsperada ?? event?.resultados?.participacion_esperada,
+    satisfaccionEsperada: esperado?.satisfaccionEsperada ?? event?.resultados?.satisfaccion_esperada,
   };
 
   const handleGuardar = async (estadoFinal) => {
