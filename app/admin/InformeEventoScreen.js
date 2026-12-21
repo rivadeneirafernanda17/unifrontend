@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -208,9 +208,13 @@ const InformeEventoScreen = () => {
   const [leccionesAprendidas, setLeccionesAprendidas] = useState('');
   const [informeFinalizado, setInformeFinalizado] = useState(false);
   const [showInscritos, setShowInscritos] = useState(false);
+  const [modoEdicionInforme, setModoEdicionInforme] = useState(false);
+  const scrollRef = useRef(null);
+  const formYRef = useRef(0);
 
   const canPrint = true;
-  const canFinalize = !informeFinalizado && !readOnly;
+  const canEditInforme = !informeFinalizado && !readOnly;
+  const canFinalize = canEditInforme;
   const canBack = true;
   const hasActions = canPrint || canFinalize || canBack;
   const [inscritos, setInscritos] = useState([]);
@@ -429,25 +433,16 @@ const InformeEventoScreen = () => {
       await fetchAllData();
       if (estadoFinal === 'finalizado') {
         setReadOnly(true);
-        console.log('ðŸ”’ [handleGuardar] Modo solo lectura activado');
+        setModoEdicionInforme(false);
+      } else {
+        setModoEdicionInforme(true);
       }
       
       Alert.alert(
-        'âœ… Ã‰xito', 
-        estadoFinal === 'finalizado' 
-        ? 'El informe ha sido finalizado y guardado correctamente.' 
-        : 'El borrador se ha guardado correctamente.',
-        [
-          {
-             text: 'Aceptar',
-             style: 'default',
-             onPress: () => { 
-               console.log('regresando');
-               router.replace('/admin/EventosCompletados');
-             }
-          }
-        ],
-        { cancelable: false }
+        'Ã‰xito',
+        estadoFinal === 'finalizado'
+          ? 'El informe ha sido finalizado y guardado correctamente.'
+          : 'El borrador se ha guardado correctamente.'
       );
       
     } catch (err) {
@@ -843,7 +838,7 @@ const InformeEventoScreen = () => {
 
   return (
     <View style={styles.screenContainer}>
-      <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
       {/* HERO CARD */}
       <View style={styles.heroCard}>
         {event.imageUrl ? (
@@ -1203,140 +1198,158 @@ const InformeEventoScreen = () => {
         </View>
       )}
 
-      {/* FORMULARIO INFORME */}
+      {/* FORMULARIO / RESUMEN INFORME */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Informe del Evento (EjecuciÃ³n real)</Text>
-        {readOnly ? (
-          <Text style={[styles.detailText, { marginBottom: 12, color: informeFinalizado ? COLORS.success : COLORS.warning }]}>
-            {informeFinalizado ? 'Este informe estÃ¡ finalizado (solo lectura).' : 'No tienes permiso para editar este informe.'}
-          </Text>
-        ) : (
-          <Text style={[styles.detailText, { marginBottom: 12 }]}>
-            Completa los resultados reales. Puedes guardar borrador o finalizar.
-          </Text>
-        )}
-
-        <Text style={styles.resourceCategoryTitle}>Segmento alcanzado</Text>
-        {[
-          ['Estudiantes', 'estudiantes'],
-          ['Docentes', 'docentes'],
-          ['PÃºblico externo', 'publico_externo'],
-          ['Influencers', 'influencers'],
-          ['Otro (cantidad)', 'otro_cantidad'],
-        ].map(([label, key]) => (
-          <View key={key} style={styles.compareRow}>
-            <Text style={[styles.compareLabel, { flex: 1 }]}>{label}</Text>
-            <TextInput
-              style={[styles.numberInput, { flex: 1 }]}
-              value={segAlcanzado[key]}
-              onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))}
-              keyboardType="numeric"
-              editable={!readOnly}
-              placeholder="0"
-            />
+        <View style={styles.formHeaderRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>Informe del Evento</Text>
+            <Text style={styles.formSubtitle}>
+              {informeFinalizado ? 'Informe finalizado. Revisa el resumen o descarga el PDF.' : 'Pulsa "Finalizar informe" para completar los datos reales y finalizar.'}
+            </Text>
           </View>
-        ))}
-        <TextInput
-          style={styles.textInput}
-          value={segAlcanzado.otro_cual}
-          onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, otro_cual: v }))}
-          editable={!readOnly}
-          placeholder="Otro segmento (Â¿cuÃ¡l?)"
-        />
+          <View style={[styles.formStatusPill, informeFinalizado ? styles.formStatusPillDone : (modoEdicionInforme ? styles.formStatusPillEdit : styles.formStatusPillWarn)]}>
+            <Ionicons name={informeFinalizado ? 'lock-closed-outline' : (modoEdicionInforme ? 'create-outline' : 'document-text-outline')} size={13} color={informeFinalizado ? COLORS.success : (modoEdicionInforme ? COLORS.primary : COLORS.warning)} />
+            <Text style={[styles.formStatusPillText, { color: informeFinalizado ? COLORS.success : (modoEdicionInforme ? COLORS.primary : COLORS.warning) }]}>
+              {informeFinalizado ? 'Finalizado' : (modoEdicionInforme ? 'Editando' : 'Pendiente')}
+            </Text>
+          </View>
+        </View>
 
-        <Text style={[styles.resourceCategoryTitle, { marginTop: 10 }]}>Objetivos PDI alcanzados</Text>
-        {[
-          ['Modelo pedagÃ³gico', 'modelo_pedagogico'],
-          ['Posicionamiento', 'posicionamiento'],
-          ['InternacionalizaciÃ³n', 'internacionalizacion'],
-          ['RSU', 'rsu'],
-          ['FidelizaciÃ³n', 'fidelizacion'],
-        ].map(([label, key]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.listItem, { alignItems: 'center' }]}
-            onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))}
-            disabled={readOnly}
-          >
-            <Ionicons name={objAlcanzado[key] ? 'checkbox-outline' : 'square-outline'} size={20} color={objAlcanzado[key] ? COLORS.success : COLORS.grayText} style={styles.listIcon} />
-            <Text style={styles.listText}>{label}</Text>
-          </TouchableOpacity>
-        ))}
-        <TextInput
-          style={styles.textInput}
-          value={objAlcanzado.otro_cual}
-          onChangeText={(v) => setObjAlcanzado(prev => ({ ...prev, otro_cual: v }))}
-          editable={!readOnly}
-          placeholder="Otro objetivo (Â¿cuÃ¡l?)"
-        />
+        {!informeFinalizado && !modoEdicionInforme ? (
+          <View style={styles.formNotice}>
+            <Ionicons name="information-circle-outline" size={18} color={canEditInforme ? COLORS.primary : COLORS.warning} />
+            <Text style={styles.formNoticeText}>
+              {canEditInforme
+                ? 'El formulario se abrirá al presionar "Finalizar informe". Al guardar como finalizado, aquí se mostrará el resumen.'
+                : 'Este informe aún no está finalizado. Solo el responsable o un admin puede completarlo.'}
+            </Text>
+          </View>
+        ) : null}
 
-        <Text style={[styles.resourceCategoryTitle, { marginTop: 10 }]}>Resultados reales</Text>
-        <Text style={styles.compareLabel}>ParticipaciÃ³n real</Text>
-        <TextInput style={styles.textInput} value={participacionReal} onChangeText={setParticipacionReal} editable={!readOnly} placeholder="Ej: 120 asistentes" />
-        <Text style={styles.compareLabel}>SatisfacciÃ³n real</Text>
-        <TextInput style={styles.textInput} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" />
-        <Text style={styles.compareLabel}>Otros resultados reales</Text>
-        <TextInput style={[styles.textInput, { minHeight: 70, textAlignVertical: 'top' }]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describe otros resultados" />
-
-        <Text style={[styles.resourceCategoryTitle, { marginTop: 10 }]}>Egresos reales</Text>
-        {(egresosReales || []).map((row, idx) => (
-          <View key={`er-${idx}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.grayLight }}>
-            <TextInput style={styles.inputCell} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="DescripciÃ³n egreso" />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="Cant." />
-              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="P. unit." />
-              <View style={[styles.inputCell, { flex: 1, justifyContent: 'center' }]}><Text style={{ color: COLORS.darkText }}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View>
+        {informeFinalizado ? (
+          <View>
+            <Text style={styles.formSectionLabel}>Resumen del informe</Text>
+            <View style={styles.summaryGrid}>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Estudiantes</Text><Text style={styles.summaryValue}>{segAlcanzado.estudiantes || '0'}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Docentes</Text><Text style={styles.summaryValue}>{segAlcanzado.docentes || '0'}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Público externo</Text><Text style={styles.summaryValue}>{segAlcanzado.publico_externo || '0'}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Influencers</Text><Text style={styles.summaryValue}>{segAlcanzado.influencers || '0'}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Participación real</Text><Text style={styles.summaryValue}>{participacionReal || '—'}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Satisfacción real</Text><Text style={styles.summaryValue}>{satisfaccionReal || '—'}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Total egresos reales</Text><Text style={styles.summaryValue}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
+              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Total ingresos reales</Text><Text style={styles.summaryValue}>Bs {totalIngresosReal.toFixed(2)}</Text></View>
             </View>
-            {!readOnly && egresosReales.length > 1 && (
-              <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, idx)} style={{ marginTop: 6 }}>
-                <Text style={{ color: COLORS.logout, fontWeight: '600' }}>Quitar</Text>
-              </TouchableOpacity>
-            )}
+            <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Balance real</Text><Text style={[styles.summaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text></View>
+            {segAlcanzado.otro_cual ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Otro segmento</Text><Text style={styles.summaryValue}>{segAlcanzado.otro_cual} ({segAlcanzado.otro_cantidad || '0'})</Text></View> : null}
+            {otrosResultadosReal ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Otros resultados</Text><Text style={styles.summaryValue}>{otrosResultadosReal}</Text></View> : null}
+            {infoPrensa ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Info prensa / difusión</Text><Text style={styles.summaryValue}>{infoPrensa}</Text></View> : null}
+            {analisisDesviaciones ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Análisis de desviaciones</Text><Text style={styles.summaryValue}>{analisisDesviaciones}</Text></View> : null}
+            {leccionesAprendidas ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Lecciones aprendidas</Text><Text style={styles.summaryValue}>{leccionesAprendidas}</Text></View> : null}
           </View>
-        ))}
-        {!readOnly && (
-          <TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}>
-            <Ionicons name="add-circle-outline" size={18} color={COLORS.primary} />
-            <Text style={styles.addRowText}>Agregar egreso real</Text>
-          </TouchableOpacity>
-        )}
-        <Text style={{ marginTop: 6, fontWeight: '700', color: COLORS.darkText }}>Total egresos reales: Bs {totalEgresosReal.toFixed(2)}</Text>
+        ) : null}
 
-        <Text style={[styles.resourceCategoryTitle, { marginTop: 14 }]}>Ingresos reales</Text>
-        {(ingresosReales || []).map((row, idx) => (
-          <View key={`ir-${idx}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.grayLight }}>
-            <TextInput style={styles.inputCell} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="DescripciÃ³n ingreso" />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="Cant." />
-              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="P. unit." />
-              <View style={[styles.inputCell, { flex: 1, justifyContent: 'center' }]}><Text style={{ color: COLORS.darkText }}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View>
+        {modoEdicionInforme && canEditInforme ? (
+          <View>
+            <Text style={styles.formSectionLabel}>1. Segmento alcanzado</Text>
+            <View style={styles.formGrid}>
+              {[
+                ['Estudiantes', 'estudiantes'],
+                ['Docentes', 'docentes'],
+                ['Público externo', 'publico_externo'],
+                ['Influencers', 'influencers'],
+                ['Otro (cantidad)', 'otro_cantidad'],
+              ].map(([label, key]) => (
+                <View key={key} style={styles.formFieldHalf}>
+                  <Text style={styles.inputLabel}>{label}</Text>
+                  <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={segAlcanzado[key]} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))} keyboardType="numeric" editable={!readOnly} placeholder="0" placeholderTextColor={COLORS.grayText} />
+                </View>
+              ))}
             </View>
-            {!readOnly && ingresosReales.length > 1 && (
-              <TouchableOpacity onPress={() => removeRow(setIngresosReales, ingresosReales, idx)} style={{ marginTop: 6 }}>
-                <Text style={{ color: COLORS.logout, fontWeight: '600' }}>Quitar</Text>
-              </TouchableOpacity>
-            )}
+            <Text style={styles.inputLabel}>Otro segmento (¿cuál?)</Text>
+            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={segAlcanzado.otro_cual} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Ej: Autoridades, comunidad..." placeholderTextColor={COLORS.grayText} />
+
+            <Text style={styles.formSectionLabel}>2. Objetivos PDI alcanzados</Text>
+            <View style={styles.checkGrid}>
+              {[
+                ['Modelo pedagógico', 'modelo_pedagogico'],
+                ['Posicionamiento', 'posicionamiento'],
+                ['Internacionalización', 'internacionalizacion'],
+                ['RSU', 'rsu'],
+                ['Fidelización', 'fidelizacion'],
+              ].map(([label, key]) => {
+                const checked = !!objAlcanzado[key];
+                return (
+                  <TouchableOpacity key={key} style={[styles.checkItem, checked && styles.checkItemActive]} onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))} disabled={readOnly} activeOpacity={0.8}>
+                    <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={checked ? COLORS.primary : COLORS.grayText} />
+                    <Text style={[styles.checkItemText, checked && styles.checkItemTextActive]}>{label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <Text style={styles.inputLabel}>Otro objetivo (¿cuál?)</Text>
+            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={objAlcanzado.otro_cual} onChangeText={(v) => setObjAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Describe otro objetivo" placeholderTextColor={COLORS.grayText} />
+
+            <Text style={styles.formSectionLabel}>3. Resultados reales</Text>
+            <View style={styles.formGrid}>
+              <View style={styles.formFieldHalf}><Text style={styles.inputLabel}>Participación real</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={participacionReal} onChangeText={setParticipacionReal} editable={!readOnly} placeholder="Ej: 120 asistentes" placeholderTextColor={COLORS.grayText} /></View>
+              <View style={styles.formFieldHalf}><Text style={styles.inputLabel}>Satisfacción real</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" placeholderTextColor={COLORS.grayText} /></View>
+            </View>
+            <Text style={styles.inputLabel}>Otros resultados reales</Text>
+            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describe logros, alcance o resultados adicionales" placeholderTextColor={COLORS.grayText} />
+
+            <Text style={styles.formSectionLabel}>4. Egresos reales</Text>
+            {(egresosReales || []).map((row, idx) => (
+              <View key={er-+idx} style={styles.moneyRowCard}>
+                <View style={styles.moneyRowHeader}>
+                  <Text style={styles.moneyRowTitle}>Egreso {idx + 1}</Text>
+                  {!readOnly && egresosReales.length > 1 && (
+                    <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
+                  )}
+                </View>
+                <Text style={styles.inputLabel}>Descripción</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripción del egreso" placeholderTextColor={COLORS.grayText} />
+                <View style={styles.moneyInputsRow}>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>P. unitario</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
+                </View>
+              </View>
+            ))}
+            {!readOnly && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar egreso real</Text></TouchableOpacity>)}
+            <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total egresos reales</Text><Text style={styles.totalSummaryValue}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
+
+            <Text style={styles.formSectionLabel}>5. Ingresos reales</Text>
+            {(ingresosReales || []).map((row, idx) => (
+              <View key={ir-+idx} style={styles.moneyRowCard}>
+                <View style={styles.moneyRowHeader}>
+                  <Text style={styles.moneyRowTitle}>Ingreso {idx + 1}</Text>
+                  {!readOnly && ingresosReales.length > 1 && (
+                    <TouchableOpacity onPress={() => removeRow(setIngresosReales, ingresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
+                  )}
+                </View>
+                <Text style={styles.inputLabel}>Descripción</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripción del ingreso" placeholderTextColor={COLORS.grayText} />
+                <View style={styles.moneyInputsRow}>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>P. unitario</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
+                </View>
+              </View>
+            ))}
+            {!readOnly && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar ingreso real</Text></TouchableOpacity>)}
+            <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total ingresos reales</Text><Text style={[styles.totalSummaryValue, { color: COLORS.success }]}>Bs {totalIngresosReal.toFixed(2)}</Text></View>
+            <View style={[styles.totalSummaryRow, styles.balanceSummaryRow]}><Text style={styles.totalSummaryLabel}>Balance real</Text><Text style={[styles.totalSummaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text></View>
+
+            <Text style={styles.formSectionLabel}>6. Cierre cualitativo</Text>
+            <Text style={styles.inputLabel}>Info prensa / difusión</Text>
+            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={infoPrensa} onChangeText={setInfoPrensa} editable={!readOnly} placeholder="Notas de prensa/difusión" placeholderTextColor={COLORS.grayText} />
+            <Text style={styles.inputLabel}>Análisis de desviaciones</Text>
+            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={analisisDesviaciones} onChangeText={setAnalisisDesviaciones} editable={!readOnly} placeholder="¿Qué se desvió respecto a lo planeado?" placeholderTextColor={COLORS.grayText} />
+            <Text style={styles.inputLabel}>Lecciones aprendidas / recomendaciones</Text>
+            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={leccionesAprendidas} onChangeText={setLeccionesAprendidas} editable={!readOnly} placeholder="Recomendaciones para futuros eventos" placeholderTextColor={COLORS.grayText} />
           </View>
-        ))}
-        {!readOnly && (
-          <TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}>
-            <Ionicons name="add-circle-outline" size={18} color={COLORS.primary} />
-            <Text style={styles.addRowText}>Agregar ingreso real</Text>
-          </TouchableOpacity>
-        )}
-        <Text style={{ marginTop: 6, fontWeight: '700', color: COLORS.darkText }}>Total ingresos reales: Bs {totalIngresosReal.toFixed(2)}</Text>
-        <Text style={{ marginTop: 4, fontWeight: '700', color: balanceReal >= 0 ? COLORS.success : COLORS.logout }}>Balance real: Bs {balanceReal.toFixed(2)}</Text>
-
-        <Text style={[styles.resourceCategoryTitle, { marginTop: 14 }]}>Cierre cualitativo</Text>
-        <Text style={styles.compareLabel}>Info prensa / difusiÃ³n</Text>
-        <TextInput style={[styles.textInput, { minHeight: 60, textAlignVertical: 'top' }]} multiline value={infoPrensa} onChangeText={setInfoPrensa} editable={!readOnly} placeholder="Notas de prensa/difusiÃ³n" />
-        <Text style={styles.compareLabel}>AnÃ¡lisis de desviaciones</Text>
-        <TextInput style={[styles.textInput, { minHeight: 70, textAlignVertical: 'top' }]} multiline value={analisisDesviaciones} onChangeText={setAnalisisDesviaciones} editable={!readOnly} placeholder="Â¿QuÃ© se desviÃ³ respecto a lo planeado?" />
-        <Text style={styles.compareLabel}>Lecciones aprendidas / recomendaciones</Text>
-        <TextInput style={[styles.textInput, { minHeight: 70, textAlignVertical: 'top' }]} multiline value={leccionesAprendidas} onChangeText={setLeccionesAprendidas} editable={!readOnly} placeholder="Recomendaciones para futuros eventos" />
-      </View>
-
-      </ScrollView>
+        ) : null}
+      </View>      </ScrollView>
       {hasActions && (
         <View style={styles.actionBar}>
           {canPrint && (
@@ -1345,13 +1358,19 @@ const InformeEventoScreen = () => {
               <Text style={styles.actionButtonText}>Ver PDF</Text>
             </TouchableOpacity>
           )}
-          {canFinalize && (
+          {canEditInforme && !modoEdicionInforme && !informeFinalizado && (
+            <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]} onPress={() => { setModoEdicionInforme(true); setTimeout(() => { scrollRef.current?.scrollTo({ y: Math.max(0, formYRef.current - 20), animated: true }); }, 120); }} accessibilityRole="button" accessibilityLabel="Finalizar informe">
+              <Ionicons name="create-outline" size={20} color={COLORS.success} />
+              <Text style={[styles.actionButtonText, { color: COLORS.success }]}>Finalizar informe</Text>
+            </TouchableOpacity>
+          )}
+          {canEditInforme && modoEdicionInforme && (
             <TouchableOpacity style={styles.actionButton} onPress={() => handleGuardar('borrador')} disabled={saving} accessibilityRole="button" accessibilityLabel="Guardar borrador">
               <Ionicons name="save-outline" size={20} color={COLORS.primary} />
               <Text style={styles.actionButtonText}>{saving ? 'Guardando...' : 'Borrador'}</Text>
             </TouchableOpacity>
           )}
-          {canFinalize && (
+          {canEditInforme && modoEdicionInforme && (
             <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]} onPress={handleFinalizarInforme} disabled={saving} accessibilityRole="button" accessibilityLabel="Finalizar informe">
               <Ionicons name="checkmark-done-outline" size={20} color={COLORS.success} />
               <Text style={[styles.actionButtonText, { color: COLORS.success }]}>Finalizar</Text>
@@ -1541,6 +1560,43 @@ const InformeEventoScreen = () => {
 
   addRowButton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, padding: 8 },
   addRowText: { color: COLORS.primary, fontWeight: '600', fontSize: 14 },
+  formHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
+  formSubtitle: { fontSize: 13, color: COLORS.grayText, lineHeight: 18, marginTop: -4 },
+  formStatusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  formStatusPillEdit: { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' },
+  formStatusPillDone: { backgroundColor: '#ECFDF5', borderColor: '#BBF7D0' },
+  formStatusPillWarn: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  formStatusPillText: { fontSize: 11, fontWeight: '700' },
+  formNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', padding: 12, borderRadius: 10, marginBottom: 10 },
+  formNoticeText: { flex: 1, fontSize: 13, color: '#1E40AF', lineHeight: 18 },
+  formSectionLabel: { fontSize: 14, fontWeight: '800', color: COLORS.darkText, marginTop: 14, marginBottom: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.grayLight },
+  formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  formFieldHalf: { width: '48%', minWidth: 140, flexGrow: 1 },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 },
+  inputBase: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: '#F8FAFC', color: COLORS.darkText, fontSize: 14, marginBottom: 8 },
+  inputDisabled: { backgroundColor: '#F1F5F9', color: '#64748B' },
+  inputMultiline: { minHeight: 84, textAlignVertical: 'top' },
+  checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  checkItem: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#F8FAFC', minWidth: '48%', flexGrow: 1 },
+  checkItemActive: { backgroundColor: '#FFF7ED', borderColor: '#FDBA74' },
+  checkItemText: { fontSize: 13, color: COLORS.darkText, flex: 1 },
+  checkItemTextActive: { color: '#9A3412', fontWeight: '600' },
+  moneyRowCard: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 12, backgroundColor: '#FAFAFA', marginBottom: 10 },
+  moneyRowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  moneyRowTitle: { fontSize: 13, fontWeight: '800', color: COLORS.darkText },
+  removeBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4 },
+  removeBtnText: { color: COLORS.logout, fontWeight: '600', fontSize: 12 },
+  moneyInputsRow: { flexDirection: 'row', gap: 8 },
+  totalBox: { justifyContent: 'center', minHeight: 44 },
+  totalBoxText: { color: COLORS.darkText, fontWeight: '700', fontSize: 13 },
+  totalSummaryRow: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: COLORS.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  totalSummaryLabel: { fontSize: 13, fontWeight: '700', color: COLORS.darkText },
+  totalSummaryValue: { fontSize: 14, fontWeight: '800', color: COLORS.darkText },
+  balanceSummaryRow: { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' },
+  summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  summaryItem: { flexGrow: 1, minWidth: 140, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 12 },
+  summaryLabel: { fontSize: 11, color: COLORS.grayText, fontWeight: '700', marginBottom: 4, textTransform: 'uppercase' },
+  summaryValue: { fontSize: 14, color: COLORS.darkText, fontWeight: '600', lineHeight: 20 },
 
   actionButtonsContainer: { flexDirection: 'row', gap: 12, marginTop: 8, marginBottom: 12 },
   draftButton: { flex: 1, borderWidth: 1, borderColor: COLORS.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
