@@ -1379,49 +1379,6 @@ const InformeEventoScreen = () => {
           )}
         </View>
 
-        <Text style={[styles.inputLabel, { marginTop: 12 }]}>Objetivos (esperados / alcanzados)</Text>
-        {(() => {
-          const rows = [
-            ['Modelo pedag?gico', 'modelo_pedagogico', esperadoCalc?.objetivo_esperado_modelo_pedagogico],
-            ['Posicionamiento', 'posicionamiento', esperadoCalc?.objetivo_esperado_posicionamiento],
-            ['Internacionalizaci?n', 'internacionalizacion', esperadoCalc?.objetivo_esperado_internacionalizacion],
-            ['RSU', 'rsu', esperadoCalc?.objetivo_esperado_rsu],
-            ['Fidelizaci?n', 'fidelizacion', esperadoCalc?.objetivo_esperado_fidelizacion],
-          ];
-          const selected = rows.filter(([_, key, esp]) => !!esp || !!objAlcanzado?.[key]);
-          let showRows = selected.length > 0 ? selected : rows.filter(([_, key]) => !!objAlcanzado?.[key]);
-          // Si no hay ninguno marcado/esperado, mostrar todos solo en edici?n para poder elegir; si no, ocultar.
-          if (showRows.length === 0 && modoEdicionInforme && canEditInforme) showRows = rows;
-          if (showRows.length === 0 && !objAlcanzado?.otro_cual) {
-            return <Text style={styles.summaryValue}>?</Text>;
-          }
-          return showRows.map(([label, key, esp]) => {
-            const checked = !!objAlcanzado[key];
-            return (
-              <View key={key} style={styles.compareRow}>
-                <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
-                <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{esp ? 'S?' : 'No'}</Text></View>
-                {modoEdicionInforme && canEditInforme ? (
-                  <TouchableOpacity style={[styles.checkItem, checked && styles.checkItemActive, { flex: 1, minWidth: 0, marginBottom: 0 }]} onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))} disabled={readOnly}>
-                    <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={checked ? COLORS.primary : COLORS.grayText} />
-                    <Text style={[styles.checkItemText, checked && styles.checkItemTextActive]}>{checked ? 'S?' : 'No'}</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{checked ? 'S?' : (informeFinalizado ? 'No' : '?')}</Text></View>
-                )}
-              </View>
-            );
-          });
-        })()}
-        <View style={{ marginTop: 6 }}>
-          <Text style={styles.inputLabel}>Otro objetivo (¿cuál?)</Text>
-          {modoEdicionInforme && canEditInforme ? (
-            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={objAlcanzado.otro_cual} onChangeText={(v) => setObjAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Especifique otro objetivo" placeholderTextColor={COLORS.grayText} />
-          ) : (
-            <Text style={styles.summaryValue}>{objAlcanzado.otro_cual || '—'}</Text>
-          )}
-        </View>
-
         <View style={[styles.formGrid, { marginTop: 12 }]}>
           <View style={styles.formFieldHalf}>
             <Text style={styles.inputLabel}>Participación efectiva</Text>
@@ -1443,8 +1400,19 @@ const InformeEventoScreen = () => {
           <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describa otros resultados" placeholderTextColor={COLORS.grayText} />
         ) : <Text style={styles.summaryValue}>{otrosResultadosReal || '—'}</Text>}
 
-        <Text style={styles.formSectionLabel}>III. Balance económico</Text>
-        <Text style={styles.inputLabel}>Egresos</Text>
+        <Text style={styles.formSectionLabel}>III. Balance econ?mico</Text>
+        <Text style={styles.formSubtitle}>Comparaci?n simple: lo planificado (esperado) vs lo que realmente ocurri? (real).</Text>
+        <View style={styles.summaryGrid}>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Egresos esperado</Text><Text style={styles.summaryValue}>Bs {Number(totalEgresosEsperado||0).toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Egresos real</Text><Text style={styles.summaryValue}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Ingresos esperado</Text><Text style={styles.summaryValue}>Bs {Number(totalIngresosEsperado||0).toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Ingresos real</Text><Text style={[styles.summaryValue, { color: COLORS.success }]}>Bs {totalIngresosReal.toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Balance esperado</Text><Text style={[styles.summaryValue, { color: Number(balanceEsperado||0) >= 0 ? COLORS.success : COLORS.logout }]}>Bs {Number(balanceEsperado||0).toFixed(2)}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Balance real</Text><Text style={[styles.summaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text></View>
+        </View>
+
+        <Text style={[styles.inputLabel, { marginTop: 12 }]}>Detalle de egresos reales</Text>
+        <Text style={styles.formSubtitle}>Ajuste cantidad y precio de cada gasto real. El total se calcula solo.</Text>
         {(egresosReales || []).map((row, idx) => (
           <View key={`er-${idx}`} style={styles.moneyRowCard}>
             <View style={styles.moneyRowHeader}>
@@ -1455,23 +1423,23 @@ const InformeEventoScreen = () => {
             </View>
             {modoEdicionInforme && canEditInforme ? (
               <>
-                <Text style={styles.inputLabel}>Descripción</Text>
-                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripción del egreso" placeholderTextColor={COLORS.grayText} />
+                <Text style={styles.inputLabel}>Descripci?n</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripci?n del egreso" placeholderTextColor={COLORS.grayText} />
                 <View style={styles.moneyInputsRow}>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
-                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio (Bs)</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
                 </View>
               </>
             ) : (
-              <Text style={styles.summaryValue}>{row.descripcion || '—'} | Cant: {row.cantidad || 0} | Precio: Bs {Number(row.precio_unitario||0).toFixed(2)} | Total: Bs {Number(row.total||0).toFixed(2)}</Text>
+              <Text style={styles.summaryValue}>{row.descripcion || '?'} | Cant: {row.cantidad || 0} | Precio: Bs {Number(row.precio_unitario||0).toFixed(2)} | Total: Bs {Number(row.total||0).toFixed(2)}</Text>
             )}
           </View>
         ))}
         {modoEdicionInforme && canEditInforme && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar egreso</Text></TouchableOpacity>)}
-        <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total egresos (esperado / real)</Text><Text style={styles.totalSummaryValue}>Bs {Number(totalEgresosEsperado||0).toFixed(2)} / Bs {totalEgresosReal.toFixed(2)}</Text></View>
 
-        <Text style={[styles.inputLabel, { marginTop: 14 }]}>Ingresos</Text>
+        <Text style={[styles.inputLabel, { marginTop: 14 }]}>Detalle de ingresos reales</Text>
+        <Text style={styles.formSubtitle}>Registre los ingresos reales recibidos (si no hubo, d?jelo en 0).</Text>
         {(ingresosReales || []).map((row, idx) => (
           <View key={`ir-${idx}`} style={styles.moneyRowCard}>
             <View style={styles.moneyRowHeader}>
@@ -1482,23 +1450,20 @@ const InformeEventoScreen = () => {
             </View>
             {modoEdicionInforme && canEditInforme ? (
               <>
-                <Text style={styles.inputLabel}>Descripción</Text>
-                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripción del ingreso" placeholderTextColor={COLORS.grayText} />
+                <Text style={styles.inputLabel}>Descripci?n</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripci?n del ingreso" placeholderTextColor={COLORS.grayText} />
                 <View style={styles.moneyInputsRow}>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
-                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio (Bs)</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
                 </View>
               </>
             ) : (
-              <Text style={styles.summaryValue}>{row.descripcion || '—'} | Cant: {row.cantidad || 0} | Precio: Bs {Number(row.precio_unitario||0).toFixed(2)} | Total: Bs {Number(row.total||0).toFixed(2)}</Text>
+              <Text style={styles.summaryValue}>{row.descripcion || '?'} | Cant: {row.cantidad || 0} | Precio: Bs {Number(row.precio_unitario||0).toFixed(2)} | Total: Bs {Number(row.total||0).toFixed(2)}</Text>
             )}
           </View>
         ))}
         {modoEdicionInforme && canEditInforme && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar ingreso</Text></TouchableOpacity>)}
-        <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total ingresos (esperado / real)</Text><Text style={[styles.totalSummaryValue, { color: COLORS.success }]}>Bs {Number(totalIngresosEsperado||0).toFixed(2)} / Bs {totalIngresosReal.toFixed(2)}</Text></View>
-        <View style={[styles.totalSummaryRow, styles.balanceSummaryRow]}><Text style={styles.totalSummaryLabel}>Balance económico (esperado / real)</Text><Text style={[styles.totalSummaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {Number(balanceEsperado||0).toFixed(2)} / Bs {balanceReal.toFixed(2)}</Text></View>
-
         <Text style={styles.formSectionLabel}>IV. Información para la nota de prensa</Text>
         <Text style={styles.formSubtitle}>Indique por qué el evento fue importante para la institución y los aspectos más importantes (qué se hizo, quiénes hicieron, por qué/para qué, quiénes asistieron, cuándo se hizo).</Text>
         {modoEdicionInforme && canEditInforme ? (
