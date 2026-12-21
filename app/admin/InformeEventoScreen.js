@@ -1203,6 +1203,139 @@ const InformeEventoScreen = () => {
         </View>
       )}
 
+      {/* FORMULARIO INFORME */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>Informe del Evento (Ejecución real)</Text>
+        {readOnly ? (
+          <Text style={[styles.detailText, { marginBottom: 12, color: informeFinalizado ? COLORS.success : COLORS.warning }]}>
+            {informeFinalizado ? 'Este informe está finalizado (solo lectura).' : 'No tienes permiso para editar este informe.'}
+          </Text>
+        ) : (
+          <Text style={[styles.detailText, { marginBottom: 12 }]}>
+            Completa los resultados reales. Puedes guardar borrador o finalizar.
+          </Text>
+        )}
+
+        <Text style={styles.resourceCategoryTitle}>Segmento alcanzado</Text>
+        {[
+          ['Estudiantes', 'estudiantes'],
+          ['Docentes', 'docentes'],
+          ['Público externo', 'publico_externo'],
+          ['Influencers', 'influencers'],
+          ['Otro (cantidad)', 'otro_cantidad'],
+        ].map(([label, key]) => (
+          <View key={key} style={styles.compareRow}>
+            <Text style={[styles.compareLabel, { flex: 1 }]}>{label}</Text>
+            <TextInput
+              style={[styles.numberInput, { flex: 1 }]}
+              value={segAlcanzado[key]}
+              onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))}
+              keyboardType="numeric"
+              editable={!readOnly}
+              placeholder="0"
+            />
+          </View>
+        ))}
+        <TextInput
+          style={styles.textInput}
+          value={segAlcanzado.otro_cual}
+          onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, otro_cual: v }))}
+          editable={!readOnly}
+          placeholder="Otro segmento (¿cuál?)"
+        />
+
+        <Text style={[styles.resourceCategoryTitle, { marginTop: 10 }]}>Objetivos PDI alcanzados</Text>
+        {[
+          ['Modelo pedagógico', 'modelo_pedagogico'],
+          ['Posicionamiento', 'posicionamiento'],
+          ['Internacionalización', 'internacionalizacion'],
+          ['RSU', 'rsu'],
+          ['Fidelización', 'fidelizacion'],
+        ].map(([label, key]) => (
+          <TouchableOpacity
+            key={key}
+            style={[styles.listItem, { alignItems: 'center' }]}
+            onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))}
+            disabled={readOnly}
+          >
+            <Ionicons name={objAlcanzado[key] ? 'checkbox-outline' : 'square-outline'} size={20} color={objAlcanzado[key] ? COLORS.success : COLORS.grayText} style={styles.listIcon} />
+            <Text style={styles.listText}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+        <TextInput
+          style={styles.textInput}
+          value={objAlcanzado.otro_cual}
+          onChangeText={(v) => setObjAlcanzado(prev => ({ ...prev, otro_cual: v }))}
+          editable={!readOnly}
+          placeholder="Otro objetivo (¿cuál?)"
+        />
+
+        <Text style={[styles.resourceCategoryTitle, { marginTop: 10 }]}>Resultados reales</Text>
+        <Text style={styles.compareLabel}>Participación real</Text>
+        <TextInput style={styles.textInput} value={participacionReal} onChangeText={setParticipacionReal} editable={!readOnly} placeholder="Ej: 120 asistentes" />
+        <Text style={styles.compareLabel}>Satisfacción real</Text>
+        <TextInput style={styles.textInput} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" />
+        <Text style={styles.compareLabel}>Otros resultados reales</Text>
+        <TextInput style={[styles.textInput, { minHeight: 70, textAlignVertical: 'top' }]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describe otros resultados" />
+
+        <Text style={[styles.resourceCategoryTitle, { marginTop: 10 }]}>Egresos reales</Text>
+        {(egresosReales || []).map((row, idx) => (
+          <View key={`er-${idx}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.grayLight }}>
+            <TextInput style={styles.inputCell} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripción egreso" />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="Cant." />
+              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="P. unit." />
+              <View style={[styles.inputCell, { flex: 1, justifyContent: 'center' }]}><Text style={{ color: COLORS.darkText }}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View>
+            </View>
+            {!readOnly && egresosReales.length > 1 && (
+              <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, idx)} style={{ marginTop: 6 }}>
+                <Text style={{ color: COLORS.logout, fontWeight: '600' }}>Quitar</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+        {!readOnly && (
+          <TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}>
+            <Ionicons name="add-circle-outline" size={18} color={COLORS.primary} />
+            <Text style={styles.addRowText}>Agregar egreso real</Text>
+          </TouchableOpacity>
+        )}
+        <Text style={{ marginTop: 6, fontWeight: '700', color: COLORS.darkText }}>Total egresos reales: Bs {totalEgresosReal.toFixed(2)}</Text>
+
+        <Text style={[styles.resourceCategoryTitle, { marginTop: 14 }]}>Ingresos reales</Text>
+        {(ingresosReales || []).map((row, idx) => (
+          <View key={`ir-${idx}`} style={{ marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: COLORS.grayLight }}>
+            <TextInput style={styles.inputCell} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripción ingreso" />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="Cant." />
+              <TextInput style={[styles.inputCell, { flex: 1 }]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="P. unit." />
+              <View style={[styles.inputCell, { flex: 1, justifyContent: 'center' }]}><Text style={{ color: COLORS.darkText }}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View>
+            </View>
+            {!readOnly && ingresosReales.length > 1 && (
+              <TouchableOpacity onPress={() => removeRow(setIngresosReales, ingresosReales, idx)} style={{ marginTop: 6 }}>
+                <Text style={{ color: COLORS.logout, fontWeight: '600' }}>Quitar</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+        {!readOnly && (
+          <TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}>
+            <Ionicons name="add-circle-outline" size={18} color={COLORS.primary} />
+            <Text style={styles.addRowText}>Agregar ingreso real</Text>
+          </TouchableOpacity>
+        )}
+        <Text style={{ marginTop: 6, fontWeight: '700', color: COLORS.darkText }}>Total ingresos reales: Bs {totalIngresosReal.toFixed(2)}</Text>
+        <Text style={{ marginTop: 4, fontWeight: '700', color: balanceReal >= 0 ? COLORS.success : COLORS.logout }}>Balance real: Bs {balanceReal.toFixed(2)}</Text>
+
+        <Text style={[styles.resourceCategoryTitle, { marginTop: 14 }]}>Cierre cualitativo</Text>
+        <Text style={styles.compareLabel}>Info prensa / difusión</Text>
+        <TextInput style={[styles.textInput, { minHeight: 60, textAlignVertical: 'top' }]} multiline value={infoPrensa} onChangeText={setInfoPrensa} editable={!readOnly} placeholder="Notas de prensa/difusión" />
+        <Text style={styles.compareLabel}>Análisis de desviaciones</Text>
+        <TextInput style={[styles.textInput, { minHeight: 70, textAlignVertical: 'top' }]} multiline value={analisisDesviaciones} onChangeText={setAnalisisDesviaciones} editable={!readOnly} placeholder="¿Qué se desvió respecto a lo planeado?" />
+        <Text style={styles.compareLabel}>Lecciones aprendidas / recomendaciones</Text>
+        <TextInput style={[styles.textInput, { minHeight: 70, textAlignVertical: 'top' }]} multiline value={leccionesAprendidas} onChangeText={setLeccionesAprendidas} editable={!readOnly} placeholder="Recomendaciones para futuros eventos" />
+      </View>
+
       </ScrollView>
       {hasActions && (
         <View style={styles.actionBar}>
@@ -1213,7 +1346,13 @@ const InformeEventoScreen = () => {
             </TouchableOpacity>
           )}
           {canFinalize && (
-            <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]} onPress={handleFinalizarInforme} accessibilityRole="button" accessibilityLabel="Finalizar informe">
+            <TouchableOpacity style={styles.actionButton} onPress={() => handleGuardar('borrador')} disabled={saving} accessibilityRole="button" accessibilityLabel="Guardar borrador">
+              <Ionicons name="save-outline" size={20} color={COLORS.primary} />
+              <Text style={styles.actionButtonText}>{saving ? 'Guardando...' : 'Borrador'}</Text>
+            </TouchableOpacity>
+          )}
+          {canFinalize && (
+            <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]} onPress={handleFinalizarInforme} disabled={saving} accessibilityRole="button" accessibilityLabel="Finalizar informe">
               <Ionicons name="checkmark-done-outline" size={20} color={COLORS.success} />
               <Text style={[styles.actionButtonText, { color: COLORS.success }]}>Finalizar</Text>
             </TouchableOpacity>
