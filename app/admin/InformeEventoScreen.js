@@ -288,7 +288,8 @@ const InformeEventoScreen = () => {
 
       setEvent(transformedEvent);
       const esperadoApi = informeRes.data.esperado || {};
-      setEsperado(esperadoApi);
+      // se completar? m?s abajo con inferencia de segmento/objetivos esperados
+      let esperadoMerge = { ...esperadoApi };
       const estadoInformeVal = informeRes.data.informe?.estado;
       const yaFinalizado = estadoInformeVal === 'finalizado';
       const sinPermisoRol = userRes.data.role !== 'admin' && userRes.data.role !== 'academico';
@@ -298,14 +299,53 @@ const InformeEventoScreen = () => {
       const segEsp = eventData?.segmento_esperado || {};
       const objEsp = eventData?.objetivos_esperados || {};
       const tieneDatosReales = !!(informe && (informe.estado === 'finalizado' || informe.participacion_real || informe.indice_satisfaccion_real || informe.otros_resultados_real || informe.info_prensa || informe.analisis_desviaciones || informe.lecciones_aprendidas || (Array.isArray(informe.egresos_reales) && informe.egresos_reales.length) || (Array.isArray(informe.ingresos_reales) && informe.ingresos_reales.length)));
+      const partEspBase = esperadoApi.participacionEsperada ?? eventData?.Resultados?.[0]?.participacion_esperada ?? '';
+      const inferSegmentoEsperado = (raw) => {
+        const t = String(raw || '').toLowerCase();
+        const out = { estudiantes:'', docentes:'', publico_externo:'', influencers:'', otro_cual:'', otro_cantidad:'' };
+        const hasAny = /estudiante|docente|publico|público|extern|influencer|comunidad|empresa|invitado/.test(t);
+        if (hasAny) {
+          if (t.includes('estudiante')) out.estudiantes = partEspBase || '1';
+          if (t.includes('docente')) out.docentes = partEspBase || '1';
+          if (t.includes('público externo') || t.includes('publico externo') || t.includes('extern') || t.includes('comunidad') || t.includes('empresa') || t.includes('invitado')) out.publico_externo = partEspBase || '1';
+          if (t.includes('influencer')) out.influencers = partEspBase || '1';
+          return out;
+        }
+        // Si hay participaci?n esperada pero no segmento expl?cito, asumir Estudiantes (caso com?n)
+        if (String(partEspBase || '').trim() !== '') out.estudiantes = partEspBase;
+        return out;
+      };
+      const segInfer = inferSegmentoEsperado(eventData?.publico_objetivo || eventData?.publicoobjetivo || eventData?.PublicoObjetivo?.nombre || '');
+      const mergeSeg = (a,b) => ({
+        estudiantes: a?.estudiantes ?? b?.estudiantes ?? '',
+        docentes: a?.docentes ?? b?.docentes ?? '',
+        publico_externo: a?.publico_externo ?? b?.publico_externo ?? '',
+        influencers: a?.influencers ?? b?.influencers ?? '',
+        otro_cual: a?.otro_cual || b?.otro_cual || '',
+        otro_cantidad: a?.otro_cantidad ?? b?.otro_cantidad ?? '',
+      });
+      const segEspFinal = mergeSeg(segEsp, segInfer);
+      const anySegEsp = [segEspFinal.estudiantes, segEspFinal.docentes, segEspFinal.publico_externo, segEspFinal.influencers, segEspFinal.otro_cantidad].some(v => String(v ?? '').trim() !== '' && Number(v) !== 0);
+      if (!anySegEsp && String(partEspBase ?? '').trim() !== '') {
+        segEspFinal.estudiantes = partEspBase; // fallback: participaci?n esperada => estudiantes
+      }
+      esperadoMerge = {
+        ...esperadoMerge,
+        segmento_esperado_estudiantes: (esperadoMerge.segmento_esperado_estudiantes ?? segEspFinal.estudiantes) || (String(partEspBase ?? '').trim() !== '' && !anySegEsp ? partEspBase : ''),
+        segmento_esperado_docentes: esperadoMerge.segmento_esperado_docentes ?? segEspFinal.docentes,
+        segmento_esperado_publico_externo: esperadoMerge.segmento_esperado_publico_externo ?? segEspFinal.publico_externo,
+        segmento_esperado_influencers: esperadoMerge.segmento_esperado_influencers ?? segEspFinal.influencers,
+        segmento_esperado_otro_cantidad: esperadoMerge.segmento_esperado_otro_cantidad ?? segEspFinal.otro_cantidad,
+        segmento_esperado_otro_cual: esperadoMerge.segmento_esperado_otro_cual ?? segEspFinal.otro_cual,
+      };
 
       const baseSeg = tieneDatosReales ? informe : {
-        segmento_alcanzado_estudiantes: segEsp.estudiantes ?? '',
-        segmento_alcanzado_docentes: segEsp.docentes ?? '',
-        segmento_alcanzado_publico_externo: segEsp.publico_externo ?? '',
-        segmento_alcanzado_influencers: segEsp.influencers ?? '',
-        segmento_alcanzado_otro_cual: segEsp.otro_cual || '',
-        segmento_alcanzado_otro_cantidad: segEsp.otro_cantidad ?? '',
+        segmento_alcanzado_estudiantes: segEspFinal.estudiantes ?? '',
+        segmento_alcanzado_docentes: segEspFinal.docentes ?? '',
+        segmento_alcanzado_publico_externo: segEspFinal.publico_externo ?? '',
+        segmento_alcanzado_influencers: segEspFinal.influencers ?? '',
+        segmento_alcanzado_otro_cual: segEspFinal.otro_cual || '',
+        segmento_alcanzado_otro_cantidad: segEspFinal.otro_cantidad ?? '',
       };
       setSegAlcanzado({
         estudiantes: String(baseSeg.segmento_alcanzado_estudiantes ?? ''),
@@ -316,13 +356,33 @@ const InformeEventoScreen = () => {
         otro_cantidad: String(baseSeg.segmento_alcanzado_otro_cantidad ?? ''),
       });
 
+      const tipoNombre = String(eventData?.tipo_evento || eventData?.TiposDeEvento?.[0]?.nombretipo || '').toLowerCase();
+      const objInfer = {
+        modelo_pedagogico: /academ|clase|taller|curso|capacit|congreso|foro|seminario/.test(tipoNombre),
+        posicionamiento: /marca|posicion|feria|expo|promoc|difusi/.test(tipoNombre),
+        internacionalizacion: /internacional|intercambio|global/.test(tipoNombre),
+        rsu: /social|rsu|comunidad|solidar|ambiental|benefic/.test(tipoNombre),
+        fidelizacion: /fidel|anivers|encuentro|bienvenida|comunidad universitaria|estudiant/.test(tipoNombre),
+        otro_cual: '',
+      };
+      const hasObjEsp = objEsp && Object.values(objEsp).some(v => !!v);
+      const objEspFinal = hasObjEsp ? objEsp : objInfer;
+      esperadoMerge = {
+        ...esperadoMerge,
+        objetivo_esperado_modelo_pedagogico: esperadoMerge.objetivo_esperado_modelo_pedagogico ?? !!objEspFinal.modelo_pedagogico,
+        objetivo_esperado_posicionamiento: esperadoMerge.objetivo_esperado_posicionamiento ?? !!objEspFinal.posicionamiento,
+        objetivo_esperado_internacionalizacion: esperadoMerge.objetivo_esperado_internacionalizacion ?? !!objEspFinal.internacionalizacion,
+        objetivo_esperado_rsu: esperadoMerge.objetivo_esperado_rsu ?? !!objEspFinal.rsu,
+        objetivo_esperado_fidelizacion: esperadoMerge.objetivo_esperado_fidelizacion ?? !!objEspFinal.fidelizacion,
+        objetivo_esperado_otro_cual: esperadoMerge.objetivo_esperado_otro_cual ?? (objEspFinal.otro_cual || ''),
+      };
       const baseObj = tieneDatosReales ? informe : {
-        objetivo_alcanzado_modelo_pedagogico: !!objEsp.modelo_pedagogico,
-        objetivo_alcanzado_posicionamiento: !!objEsp.posicionamiento,
-        objetivo_alcanzado_internacionalizacion: !!objEsp.internacionalizacion,
-        objetivo_alcanzado_rsu: !!objEsp.rsu,
-        objetivo_alcanzado_fidelizacion: !!objEsp.fidelizacion,
-        objetivo_alcanzado_otro_cual: objEsp.otro_cual || '',
+        objetivo_alcanzado_modelo_pedagogico: !!objEspFinal.modelo_pedagogico,
+        objetivo_alcanzado_posicionamiento: !!objEspFinal.posicionamiento,
+        objetivo_alcanzado_internacionalizacion: !!objEspFinal.internacionalizacion,
+        objetivo_alcanzado_rsu: !!objEspFinal.rsu,
+        objetivo_alcanzado_fidelizacion: !!objEspFinal.fidelizacion,
+        objetivo_alcanzado_otro_cual: objEspFinal.otro_cual || '',
       };
       setObjAlcanzado({
         modelo_pedagogico: !!baseObj.objetivo_alcanzado_modelo_pedagogico,
@@ -355,6 +415,7 @@ const InformeEventoScreen = () => {
       setInfoPrensa(informe?.info_prensa || '');
       setAnalisisDesviaciones(informe?.analisis_desviaciones || '');
       setLeccionesAprendidas(informe?.lecciones_aprendidas || '');
+      setEsperado(esperadoMerge);
     } catch (err) {
       setError('Error al cargar los datos: ' + (err.response?.data?.message || err.message));
     } finally {
@@ -1284,23 +1345,31 @@ const InformeEventoScreen = () => {
 
         <Text style={styles.formSectionLabel}>II. Resultados del evento</Text>
         <Text style={styles.inputLabel}>Segmento objetivo (esperado / alcanzado)</Text>
-        {[
-          ['Estudiantes', 'estudiantes', esperadoCalc?.segmento_esperado_estudiantes],
-          ['Docentes', 'docentes', esperadoCalc?.segmento_esperado_docentes],
-          ['Público externo', 'publico_externo', esperadoCalc?.segmento_esperado_publico_externo],
-          ['Influencers', 'influencers', esperadoCalc?.segmento_esperado_influencers],
-          ['Otro (cantidad)', 'otro_cantidad', esperadoCalc?.segmento_esperado_otro_cantidad],
-        ].map(([label, key, esp]) => (
-          <View key={key} style={styles.compareRow}>
-            <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
-            <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{esp ?? '—'}</Text></View>
-            {modoEdicionInforme && canEditInforme ? (
-              <TextInput style={[styles.numberInput, { flex: 1 }]} value={segAlcanzado[key]} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))} keyboardType="numeric" editable={!readOnly} placeholder="0" placeholderTextColor={COLORS.grayText} />
-            ) : (
-              <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{segAlcanzado[key] || (informeFinalizado ? '0' : '—')}</Text></View>
-            )}
-          </View>
-        ))}
+        {(() => {
+          const rows = [
+            ['Estudiantes', 'estudiantes', esperadoCalc?.segmento_esperado_estudiantes],
+            ['Docentes', 'docentes', esperadoCalc?.segmento_esperado_docentes],
+            ['P?blico externo', 'publico_externo', esperadoCalc?.segmento_esperado_publico_externo],
+            ['Influencers', 'influencers', esperadoCalc?.segmento_esperado_influencers],
+            ['Otro (cantidad)', 'otro_cantidad', esperadoCalc?.segmento_esperado_otro_cantidad],
+          ];
+          const hasEsp = (v) => v !== null && v !== undefined && String(v).trim() !== '' && !(Number(v) === 0);
+          const hasReal = (k) => String(segAlcanzado?.[k] ?? '').trim() !== '' && !(Number(segAlcanzado?.[k]) === 0);
+          const selected = rows.filter(([_, key, esp]) => hasEsp(esp) || (informeFinalizado && hasReal(key)) || (modoEdicionInforme && hasReal(key)));
+          const visible = selected.length > 0 ? selected : rows.filter(([_, key, esp]) => hasEsp(esp) || hasReal(key));
+          const finalRows = visible.length > 0 ? visible : rows.slice(0,1);
+          return finalRows.map(([label, key, esp]) => (
+            <View key={key} style={styles.compareRow}>
+              <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
+              <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{(esp ?? '') !== '' && esp !== null && esp !== undefined ? String(esp) : '?'}</Text></View>
+              {modoEdicionInforme && canEditInforme ? (
+                <TextInput style={[styles.numberInput, { flex: 1 }]} value={segAlcanzado[key]} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))} keyboardType="numeric" editable={!readOnly} placeholder="0" placeholderTextColor={COLORS.grayText} />
+              ) : (
+                <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{segAlcanzado[key] || (informeFinalizado ? '0' : '?')}</Text></View>
+              )}
+            </View>
+          ));
+        })()}
         <View style={{ marginTop: 6 }}>
           <Text style={styles.inputLabel}>Otro (¿cuál?)</Text>
           {modoEdicionInforme && canEditInforme ? (
@@ -1311,29 +1380,39 @@ const InformeEventoScreen = () => {
         </View>
 
         <Text style={[styles.inputLabel, { marginTop: 12 }]}>Objetivos (esperados / alcanzados)</Text>
-        {[
-          ['Modelo pedagógico', 'modelo_pedagogico', esperadoCalc?.objetivo_esperado_modelo_pedagogico],
-          ['Posicionamiento', 'posicionamiento', esperadoCalc?.objetivo_esperado_posicionamiento],
-          ['Internacionalización', 'internacionalizacion', esperadoCalc?.objetivo_esperado_internacionalizacion],
-          ['RSU', 'rsu', esperadoCalc?.objetivo_esperado_rsu],
-          ['Fidelización', 'fidelizacion', esperadoCalc?.objetivo_esperado_fidelizacion],
-        ].map(([label, key, esp]) => {
-          const checked = !!objAlcanzado[key];
-          return (
-            <View key={key} style={styles.compareRow}>
-              <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
-              <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{esp ? 'Sí' : 'No'}</Text></View>
-              {modoEdicionInforme && canEditInforme ? (
-                <TouchableOpacity style={[styles.checkItem, checked && styles.checkItemActive, { flex: 1, minWidth: 0, marginBottom: 0 }]} onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))} disabled={readOnly}>
-                  <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={checked ? COLORS.primary : COLORS.grayText} />
-                  <Text style={[styles.checkItemText, checked && styles.checkItemTextActive]}>{checked ? 'Sí' : 'No'}</Text>
-                </TouchableOpacity>
-              ) : (
-                <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{checked ? 'Sí' : (informeFinalizado ? 'No' : '—')}</Text></View>
-              )}
-            </View>
-          );
-        })}
+        {(() => {
+          const rows = [
+            ['Modelo pedag?gico', 'modelo_pedagogico', esperadoCalc?.objetivo_esperado_modelo_pedagogico],
+            ['Posicionamiento', 'posicionamiento', esperadoCalc?.objetivo_esperado_posicionamiento],
+            ['Internacionalizaci?n', 'internacionalizacion', esperadoCalc?.objetivo_esperado_internacionalizacion],
+            ['RSU', 'rsu', esperadoCalc?.objetivo_esperado_rsu],
+            ['Fidelizaci?n', 'fidelizacion', esperadoCalc?.objetivo_esperado_fidelizacion],
+          ];
+          const selected = rows.filter(([_, key, esp]) => !!esp || !!objAlcanzado?.[key]);
+          let showRows = selected.length > 0 ? selected : rows.filter(([_, key]) => !!objAlcanzado?.[key]);
+          // Si no hay ninguno marcado/esperado, mostrar todos solo en edici?n para poder elegir; si no, ocultar.
+          if (showRows.length === 0 && modoEdicionInforme && canEditInforme) showRows = rows;
+          if (showRows.length === 0 && !objAlcanzado?.otro_cual) {
+            return <Text style={styles.summaryValue}>?</Text>;
+          }
+          return showRows.map(([label, key, esp]) => {
+            const checked = !!objAlcanzado[key];
+            return (
+              <View key={key} style={styles.compareRow}>
+                <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
+                <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{esp ? 'S?' : 'No'}</Text></View>
+                {modoEdicionInforme && canEditInforme ? (
+                  <TouchableOpacity style={[styles.checkItem, checked && styles.checkItemActive, { flex: 1, minWidth: 0, marginBottom: 0 }]} onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))} disabled={readOnly}>
+                    <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={checked ? COLORS.primary : COLORS.grayText} />
+                    <Text style={[styles.checkItemText, checked && styles.checkItemTextActive]}>{checked ? 'S?' : 'No'}</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{checked ? 'S?' : (informeFinalizado ? 'No' : '?')}</Text></View>
+                )}
+              </View>
+            );
+          });
+        })()}
         <View style={{ marginTop: 6 }}>
           <Text style={styles.inputLabel}>Otro objetivo (¿cuál?)</Text>
           {modoEdicionInforme && canEditInforme ? (
