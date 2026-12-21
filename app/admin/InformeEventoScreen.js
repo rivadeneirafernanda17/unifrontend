@@ -384,19 +384,19 @@ const InformeEventoScreen = () => {
   const totalEgresosEsperado = event?.presupuesto?.total_egresos || 0;
   const totalIngresosEsperado = event?.presupuesto?.total_ingresos || 0;
   const balanceEsperado = event?.presupuesto?.balance || 0;
-  const esperado = {
-    segmento_esperado_estudiantes: event?.segmento_esperado?.estudiantes,
-    segmento_esperado_docentes: event?.segmento_esperado?.docentes,
-    segmento_esperado_publico_externo: event?.segmento_esperado?.publico_externo,
-    segmento_esperado_influencers: event?.segmento_esperado?.influencers,
-    segmento_esperado_otro_cantidad: event?.segmento_esperado?.otro_cantidad,
-    objetivo_esperado_modelo_pedagogico: event?.objetivos_esperados?.modelo_pedagogico,
-    objetivo_esperado_posicionamiento: event?.objetivos_esperados?.posicionamiento,
-    objetivo_esperado_internacionalizacion: event?.objetivos_esperados?.internacionalizacion,
-    objetivo_esperado_rsu: event?.objetivos_esperados?.rsu,
-    objetivo_esperado_fidelizacion: event?.objetivos_esperados?.fidelizacion,
-    participacionEsperada: event?.resultados?.participacion_esperada,
-    satisfaccionEsperada: event?.resultados?.satisfaccion_esperada,
+  const esperadoCalc = {
+    segmento_esperado_estudiantes: esperadoCalc?.segmento_esperado_estudiantes ?? event?.segmento_esperado?.estudiantes,
+    segmento_esperado_docentes: esperadoCalc?.segmento_esperado_docentes ?? event?.segmento_esperado?.docentes,
+    segmento_esperado_publico_externo: esperadoCalc?.segmento_esperado_publico_externo ?? event?.segmento_esperado?.publico_externo,
+    segmento_esperado_influencers: esperadoCalc?.segmento_esperado_influencers ?? event?.segmento_esperado?.influencers,
+    segmento_esperado_otro_cantidad: esperadoCalc?.segmento_esperado_otro_cantidad ?? event?.segmento_esperado?.otro_cantidad,
+    objetivo_esperado_modelo_pedagogico: esperadoCalc?.objetivo_esperado_modelo_pedagogico ?? event?.objetivos_esperados?.modelo_pedagogico,
+    objetivo_esperado_posicionamiento: esperadoCalc?.objetivo_esperado_posicionamiento ?? event?.objetivos_esperados?.posicionamiento,
+    objetivo_esperado_internacionalizacion: esperadoCalc?.objetivo_esperado_internacionalizacion ?? event?.objetivos_esperados?.internacionalizacion,
+    objetivo_esperado_rsu: esperadoCalc?.objetivo_esperado_rsu ?? event?.objetivos_esperados?.rsu,
+    objetivo_esperado_fidelizacion: esperadoCalc?.objetivo_esperado_fidelizacion ?? event?.objetivos_esperados?.fidelizacion,
+    participacionEsperada: esperadoCalc?.participacionEsperada ?? event?.resultados?.participacion_esperada,
+    satisfaccionEsperada: esperadoCalc?.satisfaccionEsperada ?? event?.resultados?.satisfaccion_esperada,
   };
 
   const handleGuardar = async (estadoFinal) => {
@@ -1252,11 +1252,11 @@ const InformeEventoScreen = () => {
         <Text style={styles.formSectionLabel}>II. Resultados del evento</Text>
         <Text style={styles.inputLabel}>Segmento objetivo (esperado / alcanzado)</Text>
         {[
-          ['Estudiantes', 'estudiantes', esperado?.segmento_esperado_estudiantes],
-          ['Docentes', 'docentes', esperado?.segmento_esperado_docentes],
-          ['Público externo', 'publico_externo', esperado?.segmento_esperado_publico_externo],
-          ['Influencers', 'influencers', esperado?.segmento_esperado_influencers],
-          ['Otro (cantidad)', 'otro_cantidad', esperado?.segmento_esperado_otro_cantidad],
+          ['Estudiantes', 'estudiantes', esperadoCalc?.segmento_esperado_estudiantes],
+          ['Docentes', 'docentes', esperadoCalc?.segmento_esperado_docentes],
+          ['Público externo', 'publico_externo', esperadoCalc?.segmento_esperado_publico_externo],
+          ['Influencers', 'influencers', esperadoCalc?.segmento_esperado_influencers],
+          ['Otro (cantidad)', 'otro_cantidad', esperadoCalc?.segmento_esperado_otro_cantidad],
         ].map(([label, key, esp]) => (
           <View key={key} style={styles.compareRow}>
             <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
@@ -1279,11 +1279,11 @@ const InformeEventoScreen = () => {
 
         <Text style={[styles.inputLabel, { marginTop: 12 }]}>Objetivos (esperados / alcanzados)</Text>
         {[
-          ['Modelo pedagógico', 'modelo_pedagogico', esperado?.objetivo_esperado_modelo_pedagogico],
-          ['Posicionamiento', 'posicionamiento', esperado?.objetivo_esperado_posicionamiento],
-          ['Internacionalización', 'internacionalizacion', esperado?.objetivo_esperado_internacionalizacion],
-          ['RSU', 'rsu', esperado?.objetivo_esperado_rsu],
-          ['Fidelización', 'fidelizacion', esperado?.objetivo_esperado_fidelizacion],
+          ['Modelo pedagógico', 'modelo_pedagogico', esperadoCalc?.objetivo_esperado_modelo_pedagogico],
+          ['Posicionamiento', 'posicionamiento', esperadoCalc?.objetivo_esperado_posicionamiento],
+          ['Internacionalización', 'internacionalizacion', esperadoCalc?.objetivo_esperado_internacionalizacion],
+          ['RSU', 'rsu', esperadoCalc?.objetivo_esperado_rsu],
+          ['Fidelización', 'fidelizacion', esperadoCalc?.objetivo_esperado_fidelizacion],
         ].map(([label, key, esp]) => {
           const checked = !!objAlcanzado[key];
           return (
@@ -1316,14 +1316,14 @@ const InformeEventoScreen = () => {
             {modoEdicionInforme && canEditInforme ? (
               <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={participacionReal} onChangeText={setParticipacionReal} editable={!readOnly} placeholder="Ej: 120 asistentes" placeholderTextColor={COLORS.grayText} />
             ) : <Text style={styles.summaryValue}>{participacionReal || '—'}</Text>}
-            <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperado?.participacionEsperada || event?.resultados?.participacion_esperada || '—'}</Text>
+            <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperadoCalc?.participacionEsperada || event?.resultados?.participacion_esperada || '—'}</Text>
           </View>
           <View style={styles.formFieldHalf}>
             <Text style={styles.inputLabel}>Índice de satisfacción</Text>
             {modoEdicionInforme && canEditInforme ? (
               <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" placeholderTextColor={COLORS.grayText} />
             ) : <Text style={styles.summaryValue}>{satisfaccionReal || '—'}</Text>}
-            <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperado?.satisfaccionEsperada || event?.resultados?.satisfaccion_esperada || '—'}</Text>
+            <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperadoCalc?.satisfaccionEsperada || event?.resultados?.satisfaccion_esperada || '—'}</Text>
           </View>
         </View>
         <Text style={styles.inputLabel}>Otro</Text>
