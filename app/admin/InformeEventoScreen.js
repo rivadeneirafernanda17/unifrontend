@@ -1388,7 +1388,7 @@ const InformeEventoScreen = () => {
             <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperadoCalc?.participacionEsperada || event?.resultados?.participacion_esperada || '—'}</Text>
           </View>
           <View style={styles.formFieldHalf}>
-            <Text style={styles.inputLabel}>Índice de satisfacción</Text>
+            <Text style={styles.inputLabel}>Í?ndice de satisfacción</Text>
             {modoEdicionInforme && canEditInforme ? (
               <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" placeholderTextColor={COLORS.grayText} />
             ) : <Text style={styles.summaryValue}>{satisfaccionReal || '—'}</Text>}
@@ -1400,7 +1400,7 @@ const InformeEventoScreen = () => {
           <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describa otros resultados" placeholderTextColor={COLORS.grayText} />
         ) : <Text style={styles.summaryValue}>{otrosResultadosReal || '—'}</Text>}
 
-        <Text style={styles.formSectionLabel}>III. Balance econ?mico</Text>
+        <Text style={styles.formSectionLabel}>III. Balance económico</Text>
         <Text style={styles.formSubtitle}>
           <Text style={{ fontWeight: '700', color: '#111827' }}>Egresos</Text> = dinero que sali? (costos del evento).{' '}
           <Text style={{ fontWeight: '700', color: '#111827' }}>Ingresos</Text> = dinero que recibi? el evento.{' '}
