@@ -287,41 +287,74 @@ const InformeEventoScreen = () => {
       };
 
       setEvent(transformedEvent);
-      setEsperado(informeRes.data.esperado);
-      const estadoInforme = informeRes.data.informe?.estado;
-      const yaFinalizado = estadoInforme === 'finalizado';
+      const esperadoApi = informeRes.data.esperado || {};
+      setEsperado(esperadoApi);
+      const estadoInformeVal = informeRes.data.informe?.estado;
+      const yaFinalizado = estadoInformeVal === 'finalizado';
       const sinPermisoRol = userRes.data.role !== 'admin' && userRes.data.role !== 'academico';
       setReadOnly(sinPermisoRol || yaFinalizado);
       setInformeFinalizado(yaFinalizado);
-      if (informe) {
-        setSegAlcanzado({
-          estudiantes: String(informe.segmento_alcanzado_estudiantes ?? ''),
-          docentes: String(informe.segmento_alcanzado_docentes ?? ''),
-          publico_externo: String(informe.segmento_alcanzado_publico_externo ?? ''),
-          influencers: String(informe.segmento_alcanzado_influencers ?? ''),
-          otro_cual: informe.segmento_alcanzado_otro_cual || '',
-          otro_cantidad: String(informe.segmento_alcanzado_otro_cantidad ?? ''),
-        });
-        setObjAlcanzado({
-          modelo_pedagogico: !!informe.objetivo_alcanzado_modelo_pedagogico,
-          posicionamiento: !!informe.objetivo_alcanzado_posicionamiento,
-          internacionalizacion: !!informe.objetivo_alcanzado_internacionalizacion,
-          rsu: !!informe.objetivo_alcanzado_rsu,
-          fidelizacion: !!informe.objetivo_alcanzado_fidelizacion,
-          otro_cual: informe.objetivo_alcanzado_otro_cual || '',
-        });
-        setParticipacionReal(informe.participacion_real || '');
-        setSatisfaccionReal(informe.indice_satisfaccion_real || '');
-        setOtrosResultadosReal(informe.otros_resultados_real || '');
-        
-        // CORRECCIÓN 1: Validar estrictamente que sea un Array antes de asignarlo
-        setEgresosReales(Array.isArray(informe.egresos_reales) && informe.egresos_reales.length > 0 ? informe.egresos_reales : [emptyEgresoRow()]);
-        setIngresosReales(Array.isArray(informe.ingresos_reales) && informe.ingresos_reales.length > 0 ? informe.ingresos_reales : [emptyEgresoRow()]);
-        
-        setInfoPrensa(informe.info_prensa || '');
-        setAnalisisDesviaciones(informe.analisis_desviaciones || '');
-        setLeccionesAprendidas(informe.lecciones_aprendidas || '');
-      }
+
+      const segEsp = eventData?.segmento_esperado || {};
+      const objEsp = eventData?.objetivos_esperados || {};
+      const tieneDatosReales = !!(informe && (informe.estado === 'finalizado' || informe.participacion_real || informe.indice_satisfaccion_real || informe.otros_resultados_real || informe.info_prensa || informe.analisis_desviaciones || informe.lecciones_aprendidas || (Array.isArray(informe.egresos_reales) && informe.egresos_reales.length) || (Array.isArray(informe.ingresos_reales) && informe.ingresos_reales.length)));
+
+      const baseSeg = tieneDatosReales ? informe : {
+        segmento_alcanzado_estudiantes: segEsp.estudiantes ?? '',
+        segmento_alcanzado_docentes: segEsp.docentes ?? '',
+        segmento_alcanzado_publico_externo: segEsp.publico_externo ?? '',
+        segmento_alcanzado_influencers: segEsp.influencers ?? '',
+        segmento_alcanzado_otro_cual: segEsp.otro_cual || '',
+        segmento_alcanzado_otro_cantidad: segEsp.otro_cantidad ?? '',
+      };
+      setSegAlcanzado({
+        estudiantes: String(baseSeg.segmento_alcanzado_estudiantes ?? ''),
+        docentes: String(baseSeg.segmento_alcanzado_docentes ?? ''),
+        publico_externo: String(baseSeg.segmento_alcanzado_publico_externo ?? ''),
+        influencers: String(baseSeg.segmento_alcanzado_influencers ?? ''),
+        otro_cual: baseSeg.segmento_alcanzado_otro_cual || '',
+        otro_cantidad: String(baseSeg.segmento_alcanzado_otro_cantidad ?? ''),
+      });
+
+      const baseObj = tieneDatosReales ? informe : {
+        objetivo_alcanzado_modelo_pedagogico: !!objEsp.modelo_pedagogico,
+        objetivo_alcanzado_posicionamiento: !!objEsp.posicionamiento,
+        objetivo_alcanzado_internacionalizacion: !!objEsp.internacionalizacion,
+        objetivo_alcanzado_rsu: !!objEsp.rsu,
+        objetivo_alcanzado_fidelizacion: !!objEsp.fidelizacion,
+        objetivo_alcanzado_otro_cual: objEsp.otro_cual || '',
+      };
+      setObjAlcanzado({
+        modelo_pedagogico: !!baseObj.objetivo_alcanzado_modelo_pedagogico,
+        posicionamiento: !!baseObj.objetivo_alcanzado_posicionamiento,
+        internacionalizacion: !!baseObj.objetivo_alcanzado_internacionalizacion,
+        rsu: !!baseObj.objetivo_alcanzado_rsu,
+        fidelizacion: !!baseObj.objetivo_alcanzado_fidelizacion,
+        otro_cual: baseObj.objetivo_alcanzado_otro_cual || '',
+      });
+
+      // Precarga "antes" (planificado) para contrastar con el "despues" real al llenar el informe
+      setParticipacionReal(informe?.participacion_real || String(esperadoApi.participacionEsperada ?? eventData?.Resultados?.[0]?.participacion_esperada ?? ''));
+      setSatisfaccionReal(informe?.indice_satisfaccion_real || String(esperadoApi.satisfaccionEsperada ?? eventData?.Resultados?.[0]?.satisfaccion_esperada ?? ''));
+      setOtrosResultadosReal(informe?.otros_resultados_real || String(esperadoApi.otrosResultadosEsperados ?? eventData?.Resultados?.[0]?.otros_resultados ?? ''));
+
+      const egresosBase = (Array.isArray(informe?.egresos_reales) && informe.egresos_reales.length > 0)
+        ? informe.egresos_reales
+        : ((Array.isArray(esperadoApi.egresosEsperados) && esperadoApi.egresosEsperados.length > 0) ? esperadoApi.egresosEsperados : (eventData?.Egresos || []));
+      const ingresosBase = (Array.isArray(informe?.ingresos_reales) && informe.ingresos_reales.length > 0)
+        ? informe.ingresos_reales
+        : ((Array.isArray(esperadoApi.ingresosEsperados) && esperadoApi.ingresosEsperados.length > 0) ? esperadoApi.ingresosEsperados : (eventData?.Ingresos || []));
+
+      setEgresosReales(egresosBase.length > 0
+        ? egresosBase.map(e => ({ descripcion: e.descripcion || '', cantidad: String(e.cantidad ?? ''), precio_unitario: String(e.precio_unitario ?? ''), total: Number(e.total) || 0 }))
+        : [emptyEgresoRow()]);
+      setIngresosReales(ingresosBase.length > 0
+        ? ingresosBase.map(i => ({ descripcion: i.descripcion || '', cantidad: String(i.cantidad ?? ''), precio_unitario: String(i.precio_unitario ?? ''), total: Number(i.total) || 0 }))
+        : [emptyIngresoRow()]);
+
+      setInfoPrensa(informe?.info_prensa || '');
+      setAnalisisDesviaciones(informe?.analisis_desviaciones || '');
+      setLeccionesAprendidas(informe?.lecciones_aprendidas || '');
     } catch (err) {
       setError('Error al cargar los datos: ' + (err.response?.data?.message || err.message));
     } finally {
