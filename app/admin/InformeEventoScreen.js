@@ -384,6 +384,20 @@ const InformeEventoScreen = () => {
   const totalEgresosEsperado = event?.presupuesto?.total_egresos || 0;
   const totalIngresosEsperado = event?.presupuesto?.total_ingresos || 0;
   const balanceEsperado = event?.presupuesto?.balance || 0;
+  const esperado = {
+    segmento_esperado_estudiantes: event?.segmento_esperado?.estudiantes,
+    segmento_esperado_docentes: event?.segmento_esperado?.docentes,
+    segmento_esperado_publico_externo: event?.segmento_esperado?.publico_externo,
+    segmento_esperado_influencers: event?.segmento_esperado?.influencers,
+    segmento_esperado_otro_cantidad: event?.segmento_esperado?.otro_cantidad,
+    objetivo_esperado_modelo_pedagogico: event?.objetivos_esperados?.modelo_pedagogico,
+    objetivo_esperado_posicionamiento: event?.objetivos_esperados?.posicionamiento,
+    objetivo_esperado_internacionalizacion: event?.objetivos_esperados?.internacionalizacion,
+    objetivo_esperado_rsu: event?.objetivos_esperados?.rsu,
+    objetivo_esperado_fidelizacion: event?.objetivos_esperados?.fidelizacion,
+    participacionEsperada: event?.resultados?.participacion_esperada,
+    satisfaccionEsperada: event?.resultados?.satisfaccion_esperada,
+  };
 
   const handleGuardar = async (estadoFinal) => {
     console.log('üîµ [handleGuardar] Iniciando guardado. Estado:', estadoFinal);
@@ -1199,12 +1213,12 @@ const InformeEventoScreen = () => {
       )}
 
       {/* FORMULARIO / RESUMEN INFORME */}
-      <View style={styles.sectionCard}>
+      <View style={styles.sectionCard} onLayout={(e) => { formYRef.current = e.nativeEvent.layout.y; }}>
         <View style={styles.formHeaderRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.sectionTitle}>Informe del Evento</Text>
             <Text style={styles.formSubtitle}>
-              {informeFinalizado ? 'Informe finalizado. Revisa el resumen o descarga el PDF.' : 'Pulsa "Finalizar informe" para completar los datos reales y finalizar.'}
+              {informeFinalizado ? 'Informe finalizado. Revise el resumen o descargue el PDF.' : 'Complete el informe seg√∫n el formato oficial. Presione "Finalizar informe" para llenar los datos.'}
             </Text>
           </View>
           <View style={[styles.formStatusPill, informeFinalizado ? styles.formStatusPillDone : (modoEdicionInforme ? styles.formStatusPillEdit : styles.formStatusPillWarn)]}>
@@ -1220,135 +1234,175 @@ const InformeEventoScreen = () => {
             <Ionicons name="information-circle-outline" size={18} color={canEditInforme ? COLORS.primary : COLORS.warning} />
             <Text style={styles.formNoticeText}>
               {canEditInforme
-                ? 'El formulario se abrir· al presionar "Finalizar informe". Al guardar como finalizado, aquÌ se mostrar· el resumen.'
-                : 'Este informe a˙n no est· finalizado. Solo el responsable o un admin puede completarlo.'}
+                ? 'El formulario se abrir√° al presionar "Finalizar informe". Al finalizar se guardar√° y se mostrar√° el informe completo.'
+                : 'Este informe a√∫n no est√° finalizado. Solo el responsable o un admin puede completarlo.'}
             </Text>
           </View>
         ) : null}
 
-        {informeFinalizado ? (
-          <View>
-            <Text style={styles.formSectionLabel}>Resumen del informe</Text>
-            <View style={styles.summaryGrid}>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Estudiantes</Text><Text style={styles.summaryValue}>{segAlcanzado.estudiantes || '0'}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Docentes</Text><Text style={styles.summaryValue}>{segAlcanzado.docentes || '0'}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>P˙blico externo</Text><Text style={styles.summaryValue}>{segAlcanzado.publico_externo || '0'}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Influencers</Text><Text style={styles.summaryValue}>{segAlcanzado.influencers || '0'}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>ParticipaciÛn real</Text><Text style={styles.summaryValue}>{participacionReal || 'ó'}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>SatisfacciÛn real</Text><Text style={styles.summaryValue}>{satisfaccionReal || 'ó'}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Total egresos reales</Text><Text style={styles.summaryValue}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
-              <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Total ingresos reales</Text><Text style={styles.summaryValue}>Bs {totalIngresosReal.toFixed(2)}</Text></View>
-            </View>
-            <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Balance real</Text><Text style={[styles.summaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text></View>
-            {segAlcanzado.otro_cual ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Otro segmento</Text><Text style={styles.summaryValue}>{segAlcanzado.otro_cual} ({segAlcanzado.otro_cantidad || '0'})</Text></View> : null}
-            {otrosResultadosReal ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Otros resultados</Text><Text style={styles.summaryValue}>{otrosResultadosReal}</Text></View> : null}
-            {infoPrensa ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Info prensa / difusiÛn</Text><Text style={styles.summaryValue}>{infoPrensa}</Text></View> : null}
-            {analisisDesviaciones ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>An·lisis de desviaciones</Text><Text style={styles.summaryValue}>{analisisDesviaciones}</Text></View> : null}
-            {leccionesAprendidas ? <View style={[styles.summaryItem, { marginTop: 10 }]}><Text style={styles.summaryLabel}>Lecciones aprendidas</Text><Text style={styles.summaryValue}>{leccionesAprendidas}</Text></View> : null}
+        <Text style={styles.formSectionLabel}>I. Datos generales</Text>
+        <View style={styles.summaryGrid}>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Nombre del evento</Text><Text style={styles.summaryValue}>{event?.title || '‚Äî'}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Lugar del evento</Text><Text style={styles.summaryValue}>{event?.location || '‚Äî'}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Fecha de realizaci√≥n</Text><Text style={styles.summaryValue}>{event?.date || '‚Äî'}</Text></View>
+          <View style={styles.summaryItem}><Text style={styles.summaryLabel}>Hora del evento</Text><Text style={styles.summaryValue}>{event?.time || '‚Äî'}</Text></View>
+          <View style={[styles.summaryItem, { minWidth: '100%' }]}><Text style={styles.summaryLabel}>Responsable del evento</Text><Text style={styles.summaryValue}>{event?.responsable || event?.creador?.nombre || '‚Äî'}</Text></View>
+        </View>
+
+        <Text style={styles.formSectionLabel}>II. Resultados del evento</Text>
+        <Text style={styles.inputLabel}>Segmento objetivo (esperado / alcanzado)</Text>
+        {[
+          ['Estudiantes', 'estudiantes', esperado?.segmento_esperado_estudiantes],
+          ['Docentes', 'docentes', esperado?.segmento_esperado_docentes],
+          ['P√∫blico externo', 'publico_externo', esperado?.segmento_esperado_publico_externo],
+          ['Influencers', 'influencers', esperado?.segmento_esperado_influencers],
+          ['Otro (cantidad)', 'otro_cantidad', esperado?.segmento_esperado_otro_cantidad],
+        ].map(([label, key, esp]) => (
+          <View key={key} style={styles.compareRow}>
+            <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
+            <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{esp ?? '‚Äî'}</Text></View>
+            {modoEdicionInforme && canEditInforme ? (
+              <TextInput style={[styles.numberInput, { flex: 1 }]} value={segAlcanzado[key]} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))} keyboardType="numeric" editable={!readOnly} placeholder="0" placeholderTextColor={COLORS.grayText} />
+            ) : (
+              <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{segAlcanzado[key] || (informeFinalizado ? '0' : '‚Äî')}</Text></View>
+            )}
           </View>
-        ) : null}
+        ))}
+        <View style={{ marginTop: 6 }}>
+          <Text style={styles.inputLabel}>Otro (¬øcu√°l?)</Text>
+          {modoEdicionInforme && canEditInforme ? (
+            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={segAlcanzado.otro_cual} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Especifique otro segmento" placeholderTextColor={COLORS.grayText} />
+          ) : (
+            <Text style={styles.summaryValue}>{segAlcanzado.otro_cual ? `${segAlcanzado.otro_cual} (${segAlcanzado.otro_cantidad || 0})` : '‚Äî'}</Text>
+          )}
+        </View>
 
+        <Text style={[styles.inputLabel, { marginTop: 12 }]}>Objetivos (esperados / alcanzados)</Text>
+        {[
+          ['Modelo pedag√≥gico', 'modelo_pedagogico', esperado?.objetivo_esperado_modelo_pedagogico],
+          ['Posicionamiento', 'posicionamiento', esperado?.objetivo_esperado_posicionamiento],
+          ['Internacionalizaci√≥n', 'internacionalizacion', esperado?.objetivo_esperado_internacionalizacion],
+          ['RSU', 'rsu', esperado?.objetivo_esperado_rsu],
+          ['Fidelizaci√≥n', 'fidelizacion', esperado?.objetivo_esperado_fidelizacion],
+        ].map(([label, key, esp]) => {
+          const checked = !!objAlcanzado[key];
+          return (
+            <View key={key} style={styles.compareRow}>
+              <Text style={[styles.compareLabel, { flex: 1.2 }]}>{label}</Text>
+              <View style={[styles.compareBox, { flex: 1 }]}><Text style={styles.compareBoxLabel}>Esperado</Text><Text style={styles.compareBoxValue}>{esp ? 'S√≠' : 'No'}</Text></View>
+              {modoEdicionInforme && canEditInforme ? (
+                <TouchableOpacity style={[styles.checkItem, checked && styles.checkItemActive, { flex: 1, minWidth: 0, marginBottom: 0 }]} onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))} disabled={readOnly}>
+                  <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={checked ? COLORS.primary : COLORS.grayText} />
+                  <Text style={[styles.checkItemText, checked && styles.checkItemTextActive]}>{checked ? 'S√≠' : 'No'}</Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={[styles.compareBox, { flex: 1, backgroundColor: '#FFF7ED' }]}><Text style={styles.compareBoxLabel}>Alcanzado</Text><Text style={styles.compareBoxValue}>{checked ? 'S√≠' : (informeFinalizado ? 'No' : '‚Äî')}</Text></View>
+              )}
+            </View>
+          );
+        })}
+        <View style={{ marginTop: 6 }}>
+          <Text style={styles.inputLabel}>Otro objetivo (¬øcu√°l?)</Text>
+          {modoEdicionInforme && canEditInforme ? (
+            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={objAlcanzado.otro_cual} onChangeText={(v) => setObjAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Especifique otro objetivo" placeholderTextColor={COLORS.grayText} />
+          ) : (
+            <Text style={styles.summaryValue}>{objAlcanzado.otro_cual || '‚Äî'}</Text>
+          )}
+        </View>
+
+        <View style={[styles.formGrid, { marginTop: 12 }]}>
+          <View style={styles.formFieldHalf}>
+            <Text style={styles.inputLabel}>Participaci√≥n efectiva</Text>
+            {modoEdicionInforme && canEditInforme ? (
+              <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={participacionReal} onChangeText={setParticipacionReal} editable={!readOnly} placeholder="Ej: 120 asistentes" placeholderTextColor={COLORS.grayText} />
+            ) : <Text style={styles.summaryValue}>{participacionReal || '‚Äî'}</Text>}
+            <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperado?.participacionEsperada || event?.resultados?.participacion_esperada || '‚Äî'}</Text>
+          </View>
+          <View style={styles.formFieldHalf}>
+            <Text style={styles.inputLabel}>√çndice de satisfacci√≥n</Text>
+            {modoEdicionInforme && canEditInforme ? (
+              <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" placeholderTextColor={COLORS.grayText} />
+            ) : <Text style={styles.summaryValue}>{satisfaccionReal || '‚Äî'}</Text>}
+            <Text style={[styles.inputLabel, { marginTop: 4, color: COLORS.grayText }]}>Esperado: {esperado?.satisfaccionEsperada || event?.resultados?.satisfaccion_esperada || '‚Äî'}</Text>
+          </View>
+        </View>
+        <Text style={styles.inputLabel}>Otro</Text>
         {modoEdicionInforme && canEditInforme ? (
-          <View>
-            <Text style={styles.formSectionLabel}>1. Segmento alcanzado</Text>
-            <View style={styles.formGrid}>
-              {[
-                ['Estudiantes', 'estudiantes'],
-                ['Docentes', 'docentes'],
-                ['P˙blico externo', 'publico_externo'],
-                ['Influencers', 'influencers'],
-                ['Otro (cantidad)', 'otro_cantidad'],
-              ].map(([label, key]) => (
-                <View key={key} style={styles.formFieldHalf}>
-                  <Text style={styles.inputLabel}>{label}</Text>
-                  <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={segAlcanzado[key]} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, [key]: v }))} keyboardType="numeric" editable={!readOnly} placeholder="0" placeholderTextColor={COLORS.grayText} />
-                </View>
-              ))}
-            </View>
-            <Text style={styles.inputLabel}>Otro segmento (øcu·l?)</Text>
-            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={segAlcanzado.otro_cual} onChangeText={(v) => setSegAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Ej: Autoridades, comunidad..." placeholderTextColor={COLORS.grayText} />
+          <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describa otros resultados" placeholderTextColor={COLORS.grayText} />
+        ) : <Text style={styles.summaryValue}>{otrosResultadosReal || '‚Äî'}</Text>}
 
-            <Text style={styles.formSectionLabel}>2. Objetivos PDI alcanzados</Text>
-            <View style={styles.checkGrid}>
-              {[
-                ['Modelo pedagÛgico', 'modelo_pedagogico'],
-                ['Posicionamiento', 'posicionamiento'],
-                ['InternacionalizaciÛn', 'internacionalizacion'],
-                ['RSU', 'rsu'],
-                ['FidelizaciÛn', 'fidelizacion'],
-              ].map(([label, key]) => {
-                const checked = !!objAlcanzado[key];
-                return (
-                  <TouchableOpacity key={key} style={[styles.checkItem, checked && styles.checkItemActive]} onPress={() => !readOnly && setObjAlcanzado(prev => ({ ...prev, [key]: !prev[key] }))} disabled={readOnly} activeOpacity={0.8}>
-                    <Ionicons name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={checked ? COLORS.primary : COLORS.grayText} />
-                    <Text style={[styles.checkItemText, checked && styles.checkItemTextActive]}>{label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+        <Text style={styles.formSectionLabel}>III. Balance econ√≥mico</Text>
+        <Text style={styles.inputLabel}>Egresos</Text>
+        {(egresosReales || []).map((row, idx) => (
+          <View key={`er-${idx}`} style={styles.moneyRowCard}>
+            <View style={styles.moneyRowHeader}>
+              <Text style={styles.moneyRowTitle}>Egreso {idx + 1}</Text>
+              {modoEdicionInforme && canEditInforme && egresosReales.length > 1 && (
+                <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
+              )}
             </View>
-            <Text style={styles.inputLabel}>Otro objetivo (øcu·l?)</Text>
-            <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={objAlcanzado.otro_cual} onChangeText={(v) => setObjAlcanzado(prev => ({ ...prev, otro_cual: v }))} editable={!readOnly} placeholder="Describe otro objetivo" placeholderTextColor={COLORS.grayText} />
-
-            <Text style={styles.formSectionLabel}>3. Resultados reales</Text>
-            <View style={styles.formGrid}>
-              <View style={styles.formFieldHalf}><Text style={styles.inputLabel}>ParticipaciÛn real</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={participacionReal} onChangeText={setParticipacionReal} editable={!readOnly} placeholder="Ej: 120 asistentes" placeholderTextColor={COLORS.grayText} /></View>
-              <View style={styles.formFieldHalf}><Text style={styles.inputLabel}>SatisfacciÛn real</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={satisfaccionReal} onChangeText={setSatisfaccionReal} editable={!readOnly} placeholder="Ej: 95%" placeholderTextColor={COLORS.grayText} /></View>
-            </View>
-            <Text style={styles.inputLabel}>Otros resultados reales</Text>
-            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={otrosResultadosReal} onChangeText={setOtrosResultadosReal} editable={!readOnly} placeholder="Describe logros, alcance o resultados adicionales" placeholderTextColor={COLORS.grayText} />
-
-            <Text style={styles.formSectionLabel}>4. Egresos reales</Text>
-            {(egresosReales || []).map((row, idx) => (
-              <View key={`er-${idx}`} style={styles.moneyRowCard}>
-                <View style={styles.moneyRowHeader}>
-                  <Text style={styles.moneyRowTitle}>Egreso {idx + 1}</Text>
-                  {!readOnly && egresosReales.length > 1 && (
-                    <TouchableOpacity onPress={() => removeRow(setEgresosReales, egresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
-                  )}
-                </View>
-                <Text style={styles.inputLabel}>DescripciÛn</Text>
-                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="DescripciÛn del egreso" placeholderTextColor={COLORS.grayText} />
+            {modoEdicionInforme && canEditInforme ? (
+              <>
+                <Text style={styles.inputLabel}>Descripci√≥n</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripci√≥n del egreso" placeholderTextColor={COLORS.grayText} />
                 <View style={styles.moneyInputsRow}>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
-                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>P. unitario</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setEgresosReales, egresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
                 </View>
-              </View>
-            ))}
-            {!readOnly && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar egreso real</Text></TouchableOpacity>)}
-            <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total egresos reales</Text><Text style={styles.totalSummaryValue}>Bs {totalEgresosReal.toFixed(2)}</Text></View>
+              </>
+            ) : (
+              <Text style={styles.summaryValue}>{row.descripcion || '‚Äî'} | Cant: {row.cantidad || 0} | Precio: Bs {Number(row.precio_unitario||0).toFixed(2)} | Total: Bs {Number(row.total||0).toFixed(2)}</Text>
+            )}
+          </View>
+        ))}
+        {modoEdicionInforme && canEditInforme && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setEgresosReales, egresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar egreso</Text></TouchableOpacity>)}
+        <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total egresos (esperado / real)</Text><Text style={styles.totalSummaryValue}>Bs {Number(totalEgresosEsperado||0).toFixed(2)} / Bs {totalEgresosReal.toFixed(2)}</Text></View>
 
-            <Text style={styles.formSectionLabel}>5. Ingresos reales</Text>
-            {(ingresosReales || []).map((row, idx) => (
-              <View key={`ir-${idx}`} style={styles.moneyRowCard}>
-                <View style={styles.moneyRowHeader}>
-                  <Text style={styles.moneyRowTitle}>Ingreso {idx + 1}</Text>
-                  {!readOnly && ingresosReales.length > 1 && (
-                    <TouchableOpacity onPress={() => removeRow(setIngresosReales, ingresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
-                  )}
-                </View>
-                <Text style={styles.inputLabel}>DescripciÛn</Text>
-                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="DescripciÛn del ingreso" placeholderTextColor={COLORS.grayText} />
+        <Text style={[styles.inputLabel, { marginTop: 14 }]}>Ingresos</Text>
+        {(ingresosReales || []).map((row, idx) => (
+          <View key={`ir-${idx}`} style={styles.moneyRowCard}>
+            <View style={styles.moneyRowHeader}>
+              <Text style={styles.moneyRowTitle}>Ingreso {idx + 1}</Text>
+              {modoEdicionInforme && canEditInforme && ingresosReales.length > 1 && (
+                <TouchableOpacity onPress={() => removeRow(setIngresosReales, ingresosReales, idx)} style={styles.removeBtn}><Ionicons name="trash-outline" size={15} color={COLORS.logout} /><Text style={styles.removeBtnText}>Quitar</Text></TouchableOpacity>
+              )}
+            </View>
+            {modoEdicionInforme && canEditInforme ? (
+              <>
+                <Text style={styles.inputLabel}>Descripci√≥n</Text>
+                <TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={row.descripcion} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'descripcion', v)} editable={!readOnly} placeholder="Descripci√≥n del ingreso" placeholderTextColor={COLORS.grayText} />
                 <View style={styles.moneyInputsRow}>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Cantidad</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.cantidad ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'cantidad', v)} editable={!readOnly} keyboardType="numeric" placeholder="0" placeholderTextColor={COLORS.grayText} /></View>
-                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>P. unitario</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
+                  <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Precio</Text><TextInput style={[styles.inputBase, readOnly && styles.inputDisabled]} value={String(row.precio_unitario ?? '')} onChangeText={(v) => updateRow(setIngresosReales, ingresosReales, idx, 'precio_unitario', v)} editable={!readOnly} keyboardType="numeric" placeholder="0.00" placeholderTextColor={COLORS.grayText} /></View>
                   <View style={{ flex: 1 }}><Text style={styles.inputLabel}>Total</Text><View style={[styles.inputBase, styles.totalBox]}><Text style={styles.totalBoxText}>Bs {(Number(row.total) || 0).toFixed(2)}</Text></View></View>
                 </View>
-              </View>
-            ))}
-            {!readOnly && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar ingreso real</Text></TouchableOpacity>)}
-            <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total ingresos reales</Text><Text style={[styles.totalSummaryValue, { color: COLORS.success }]}>Bs {totalIngresosReal.toFixed(2)}</Text></View>
-            <View style={[styles.totalSummaryRow, styles.balanceSummaryRow]}><Text style={styles.totalSummaryLabel}>Balance real</Text><Text style={[styles.totalSummaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {balanceReal.toFixed(2)}</Text></View>
-
-            <Text style={styles.formSectionLabel}>6. Cierre cualitativo</Text>
-            <Text style={styles.inputLabel}>Info prensa / difusiÛn</Text>
-            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={infoPrensa} onChangeText={setInfoPrensa} editable={!readOnly} placeholder="Notas de prensa/difusiÛn" placeholderTextColor={COLORS.grayText} />
-            <Text style={styles.inputLabel}>An·lisis de desviaciones</Text>
-            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={analisisDesviaciones} onChangeText={setAnalisisDesviaciones} editable={!readOnly} placeholder="øQuÈ se desviÛ respecto a lo planeado?" placeholderTextColor={COLORS.grayText} />
-            <Text style={styles.inputLabel}>Lecciones aprendidas / recomendaciones</Text>
-            <TextInput style={[styles.inputBase, styles.inputMultiline, readOnly && styles.inputDisabled]} multiline value={leccionesAprendidas} onChangeText={setLeccionesAprendidas} editable={!readOnly} placeholder="Recomendaciones para futuros eventos" placeholderTextColor={COLORS.grayText} />
+              </>
+            ) : (
+              <Text style={styles.summaryValue}>{row.descripcion || '‚Äî'} | Cant: {row.cantidad || 0} | Precio: Bs {Number(row.precio_unitario||0).toFixed(2)} | Total: Bs {Number(row.total||0).toFixed(2)}</Text>
+            )}
           </View>
-        ) : null}
+        ))}
+        {modoEdicionInforme && canEditInforme && (<TouchableOpacity style={styles.addRowButton} onPress={() => addRow(setIngresosReales, ingresosReales)}><Ionicons name="add-circle-outline" size={18} color={COLORS.primary} /><Text style={styles.addRowText}>Agregar ingreso</Text></TouchableOpacity>)}
+        <View style={styles.totalSummaryRow}><Text style={styles.totalSummaryLabel}>Total ingresos (esperado / real)</Text><Text style={[styles.totalSummaryValue, { color: COLORS.success }]}>Bs {Number(totalIngresosEsperado||0).toFixed(2)} / Bs {totalIngresosReal.toFixed(2)}</Text></View>
+        <View style={[styles.totalSummaryRow, styles.balanceSummaryRow]}><Text style={styles.totalSummaryLabel}>Balance econ√≥mico (esperado / real)</Text><Text style={[styles.totalSummaryValue, { color: balanceReal >= 0 ? COLORS.success : COLORS.logout }]}>Bs {Number(balanceEsperado||0).toFixed(2)} / Bs {balanceReal.toFixed(2)}</Text></View>
+
+        <Text style={styles.formSectionLabel}>IV. Informaci√≥n para la nota de prensa</Text>
+        <Text style={styles.formSubtitle}>Indique por qu√© el evento fue importante para la instituci√≥n y los aspectos m√°s importantes (qu√© se hizo, qui√©nes hicieron, por qu√©/para qu√©, qui√©nes asistieron, cu√°ndo se hizo).</Text>
+        {modoEdicionInforme && canEditInforme ? (
+          <TextInput style={[styles.inputBase, styles.inputMultiline, { minHeight: 100 }, readOnly && styles.inputDisabled]} multiline value={infoPrensa} onChangeText={setInfoPrensa} editable={!readOnly} placeholder="Redacte la nota de prensa..." placeholderTextColor={COLORS.grayText} />
+        ) : <Text style={styles.summaryValue}>{infoPrensa || '‚Äî'}</Text>}
+
+        <Text style={styles.formSectionLabel}>V. An√°lisis de desviaciones cr√≠ticas/significativas</Text>
+        <Text style={styles.formSubtitle}>An√°lisis de causas de las desviaciones cr√≠ticas y/o significativas detectadas anteriormente.</Text>
+        {modoEdicionInforme && canEditInforme ? (
+          <TextInput style={[styles.inputBase, styles.inputMultiline, { minHeight: 100 }, readOnly && styles.inputDisabled]} multiline value={analisisDesviaciones} onChangeText={setAnalisisDesviaciones} editable={!readOnly} placeholder="Describa las desviaciones y sus causas..." placeholderTextColor={COLORS.grayText} />
+        ) : <Text style={styles.summaryValue}>{analisisDesviaciones || '‚Äî'}</Text>}
+
+        <Text style={styles.formSectionLabel}>VI. Lecciones aprendidas</Text>
+        {modoEdicionInforme && canEditInforme ? (
+          <TextInput style={[styles.inputBase, styles.inputMultiline, { minHeight: 100 }, readOnly && styles.inputDisabled]} multiline value={leccionesAprendidas} onChangeText={setLeccionesAprendidas} editable={!readOnly} placeholder="Lecciones aprendidas y recomendaciones..." placeholderTextColor={COLORS.grayText} />
+        ) : <Text style={styles.summaryValue}>{leccionesAprendidas || '‚Äî'}</Text>}
       </View>      </ScrollView>
       {hasActions && (
         <View style={styles.actionBar}>
