@@ -1299,7 +1299,7 @@ const InformeEventoScreen = () => {
 
             <Text style={styles.formSectionLabel}>4. Egresos reales</Text>
             {(egresosReales || []).map((row, idx) => (
-              <View key={er-+idx} style={styles.moneyRowCard}>
+              <View key={`er-${idx}`} style={styles.moneyRowCard}>
                 <View style={styles.moneyRowHeader}>
                   <Text style={styles.moneyRowTitle}>Egreso {idx + 1}</Text>
                   {!readOnly && egresosReales.length > 1 && (
@@ -1320,7 +1320,7 @@ const InformeEventoScreen = () => {
 
             <Text style={styles.formSectionLabel}>5. Ingresos reales</Text>
             {(ingresosReales || []).map((row, idx) => (
-              <View key={ir-+idx} style={styles.moneyRowCard}>
+              <View key={`ir-${idx}`} style={styles.moneyRowCard}>
                 <View style={styles.moneyRowHeader}>
                   <Text style={styles.moneyRowTitle}>Ingreso {idx + 1}</Text>
                   {!readOnly && ingresosReales.length > 1 && (
